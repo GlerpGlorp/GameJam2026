@@ -19,11 +19,17 @@ class SideView:
             "study": pygame.Rect(560, corridor_y, 100, door_height),
         }
 
+    def _nearby_door(self):
+        for room_id, door in self.doors.items():
+            if self.player.rect.colliderect(door.inflate(18, 0)):
+                return room_id
+        return None
+
     def handle_event(self, event):
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            for room_id, door in self.doors.items():
-                if door.collidepoint(event.pos):
-                    return "top", room_id
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_e:
+            room_id = self._nearby_door()
+            if room_id:
+                return "top", room_id
         return None
 
     def update(self):
@@ -55,5 +61,11 @@ class SideView:
         self.player.draw(screen)
         title = self.font.render("Widok boczny - korytarz", True, (255, 255, 255))
         screen.blit(title, (20, 20))
-        hint = self.font.render("Kliknij jedne z czterech drzwi", True, (220, 220, 220))
+
+        room_id = self._nearby_door()
+        if room_id:
+            prompt_text = f"Nacisnij E, aby wejsc: {labels[room_id]}"
+        else:
+            prompt_text = "Podejdz do drzwi i nacisnij E"
+        hint = self.font.render(prompt_text, True, (220, 220, 220))
         screen.blit(hint, (20, 60))
