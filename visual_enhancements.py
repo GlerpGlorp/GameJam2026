@@ -36,6 +36,26 @@ def _paint_player_aura(scene, screen, world_offset_x=0):
     screen.blit(overlay, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
 
 
+def _trim_sprite_to_visible_pixels(sprite):
+    """Trim a cropped spritesheet tile to its largest visible sprite component."""
+    mask = pygame.mask.from_surface(sprite, 1)
+    components = mask.connected_components(8)
+    if not components:
+        return None
+
+    largest_component = max(components, key=lambda component: component.count())
+    if largest_component.count() < 8:
+        return None
+
+    bounds = largest_component.get_bounding_rects()
+    if not bounds:
+        return None
+    bounds = max(bounds, key=lambda rect: rect.width * rect.height).clip(sprite.get_rect())
+    if bounds.width < 2 or bounds.height < 2:
+        return None
+    return sprite.subsurface(bounds).copy()
+
+
 def _rain_windows(side, screen):
     now = pygame.time.get_ticks()
     screen_rect = screen.get_rect()
@@ -100,6 +120,16 @@ def apply_visual_enhancements(side, top):
 
     top.player.rect.size = (68, 68)
     top.player.speed = 7
+
+    # Remove stray pixels from sprite crops. Invalid/empty crops are discarded;
+    # TopDown._draw_furniture then draws the original square placeholder.
+    textures = getattr(top, "furniture_textures", {})
+    for name, texture in tuple(textures.items()):
+        trimmed = _trim_sprite_to_visible_pixels(texture)
+        if trimmed is None:
+            textures.pop(name, None)
+        else:
+            textures[name] = trimmed
 
     for toy in getattr(top, "toys", {}).values():
         toy.width = max(toy.width, 48)
