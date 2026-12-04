@@ -5,7 +5,6 @@ import pygame
 
 from scenes.side_view import FLOOR_TWO_ROOM_ORDER, ROOM_ORDER
 from scenes.top_down import ROOMS
-from settings import SCREEN_HEIGHT, SCREEN_WIDTH
 
 
 BUTTON_SIZE = (42, 34)
@@ -27,7 +26,7 @@ def _draw_floating_e(screen, font, anchor, phase=0):
 
 
 def _top_interaction(top):
-    """Return the current usable target, matching the top-down E action priority."""
+    """Return the most relevant E target in this room."""
     if top.toilet_phase is not None:
         return None
     if top._at_exit():
@@ -38,18 +37,31 @@ def _top_interaction(top):
         return top.toilet_rect
     if top._near_light_switch():
         return top.light_switch
-    if top.room_id == "kitchen" and top._near_microwave():
-        if top.quest_state["meal_ready"]:
-            return top.microwave_rect
-        if top.microwave_started_at is None or top._timer_remaining() == 0:
-            return top.microwave_rect
+
+    if top.room_id == "kitchen":
+        kitchen_items = ROOMS["kitchen"]["furniture"]
+        fridge = next(rect for name, rect in kitchen_items if name == "Lodowka")
+        if top._near_rect(fridge, 40):
+            if (top.quest_state.get("hand_item") is None
+                    and not top.quest_state.get("meal_delivered")
+                    and not top.quest_state.get("meal_ready")
+                    and top.microwave_started_at is None):
+                return fridge
+        if top._near_microwave():
+            held = top.quest_state.get("hand_item")
+            if held == "dinner_raw" or top.quest_state.get("meal_ready") or top.microwave_started_at is None:
+                return top.microwave_rect
+
     if top.room_id == "my_room":
         for name, rect in top.toys.items():
             if name not in top.quest_state["toys_collected"] and top._near_rect(rect, 30):
-                return rect
-        if (len(top.quest_state["toys_collected"]) == len(top.toys)
-                and top._near_rect(top.toy_box, 35)):
+                return rect if top.quest_state.get("hand_item") is None else None
+        held = top.quest_state.get("hand_item")
+        if (held in {"toy_1", "toy_2", "toy_3", "toy_4", "toy_5"}
+                and top._near_rect(top.toy_box, 35)
+                and not top.quest_state.get("toys_delivered", False)):
             return top.toy_box
+
     if top.room_id == "study" and top._near_rect(top.office_inspect, 45):
         return top.office_inspect
     if (top.room_id == "living_room"
@@ -90,10 +102,13 @@ def _side_interaction(side):
     for index, room_id in enumerate(order):
         door = side.doors[ROOM_ORDER[index]]
         if side.player.rect.colliderect(door.inflate(24, 0)):
+            if (side.floor_number == 1 and room_id == "living_room"
+                    and not side.quest_state.get("basement_unlocked")):
+                return door
             if room_id == "brothers_room":
-                return door  # E leaves dinner or reports that the brother is asleep.
+                return door
             if side.floor_number == 1 and room_id == "study" and not side.study_unlocked:
-                return door  # E checks/unlocks the office door.
+                return door
             return door
     return None
 
@@ -130,6 +145,10 @@ def apply_interaction_hints_and_basement(side, top, quest_state):
         if self.room_id == "living_room":
             _draw_fuse_box(screen, self.fuse_box_rect,
                            self.quest_state.get("fuse_box_opened", False))
+            # Draw above the box itself so the label is not covered by the lid art.
+            label = self.small_font.render("Skrzynka bezpieczników", True, (255, 255, 255))
+            screen.blit(label, label.get_rect(midbottom=(self.fuse_box_rect.centerx,
+                                                         self.fuse_box_rect.top - 8)))
         target = _top_interaction(self)
         if target is not None:
             _draw_floating_e(screen, self.small_font, (target.centerx, target.top - 8))

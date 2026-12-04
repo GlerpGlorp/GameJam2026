@@ -7,6 +7,7 @@ from visual_enhancements import apply_visual_enhancements
 from room_details import apply_room_details
 from furniture_squares import apply_plain_furniture
 from interaction_hints import apply_interaction_hints_and_basement
+from inventory_features import apply_inventory_and_basement_lock
 from dialogue_manager import DialogueManager
 
 
@@ -31,6 +32,11 @@ class Game:
             "has_key": False,
             "basement_key": False,
             "family_photo_seen": False,
+            "fuse_box_opened": False,
+            "basement_unlocked": False,
+            "dinner_raw_collected": False,
+            "hand_item": None,
+            "toys_deposited": set(),
             "dialogue": "",
             "dialogue_until": 0,
             "dialogue_queue": [],
@@ -41,10 +47,9 @@ class Game:
         apply_room_details(top)
         apply_plain_furniture(top)
         apply_interaction_hints_and_basement(side, top, self.quest_state)
+        apply_inventory_and_basement_lock(side, top, self.quest_state)
         self.scenes = {"side": side, "top": top}
         self.dialogue_manager = DialogueManager(self.quest_state, self.scenes.values())
-        # Dialogue is drawn once by the game after the active scene, so it stays
-        # visible in both the hallway and top-down rooms.
         side._draw_dialogue = lambda _screen: None
         self.current_scene_name = "side"
         self.current_scene = self.scenes[self.current_scene_name]
