@@ -26,18 +26,18 @@ class SideView:
         self.camera_x = 0
         self.floor_number = 1
 
-        # Progress is kept here while the player moves between the corridor and rooms.
         self.has_key = False
         self.study_unlocked = False
         self.stairs = pygame.Rect(45, FLOOR_Y - 150, 190, 150)
-        self.key_rect = pygame.Rect(self.stairs.left + 115, self.stairs.top - 24, 28, 12)
+
+        # Place the key on the floor to the right of the stairs, not above them.
+        self.key_rect = pygame.Rect(self.stairs.right + 35, FLOOR_Y - 24, 28, 14)
         self.doors = {
             room_id: pygame.Rect(center - 75, FLOOR_Y - 160, 150, 160)
             for room_id, center in zip(ROOM_ORDER, DOOR_CENTERS)
         }
 
     def enter_room(self, room_id):
-        """Return to the corridor outside the room just exited."""
         if room_id in self.doors:
             self.player.rect.centerx = self.doors[room_id].centerx
             self.player.rect.bottom = FLOOR_Y
@@ -47,7 +47,7 @@ class SideView:
 
     def _nearby_door(self):
         for room_id, door in self.doors.items():
-            if self.player.rect.colliderect(door):
+            if self.player.rect.colliderect(door.inflate(24, 0)):
                 return room_id
         return None
 
@@ -58,11 +58,10 @@ class SideView:
         return rect.move(-self.camera_x, 0)
 
     def _player_near_key(self):
-        return self.player.rect.inflate(90, 50).colliderect(self.key_rect)
+        return self.player.rect.colliderect(self.key_rect.inflate(55, 35))
 
     def handle_event(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not self.has_key:
-            # Mouse coordinates are screen-space; the key is stored in world-space.
             if self._screen_rect(self.key_rect).collidepoint(event.pos) and self._player_near_key():
                 self.has_key = True
 
@@ -79,7 +78,6 @@ class SideView:
                 if room_id == "study" and not self.study_unlocked:
                     if not self.has_key:
                         return None
-                    # First E unlocks the door. A second E enters it.
                     self.study_unlocked = True
                     return None
                 return "top", room_id
@@ -95,11 +93,8 @@ class SideView:
             keys[pygame.K_a] or keys[pygame.K_LEFT]
         )
         self.player.rect.x += dx * self.player.speed
-        # Clamp the entire player inside the corridor instead of letting it snag
-        # on the upper/lower wall corners.
-        corridor_bounds = pygame.Rect(
-            0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP
-        )
+
+        corridor_bounds = pygame.Rect(0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP)
         self.player.rect.clamp_ip(corridor_bounds)
         self.player.rect.bottom = FLOOR_Y
         self._update_camera()
@@ -131,6 +126,7 @@ class SideView:
             pygame.draw.rect(screen, (150, 120, 85), step_rect)
             pygame.draw.line(screen, (65, 45, 30), step_rect.bottomleft,
                              step_rect.bottomright, 3)
+
         stairs_label = self.small_font.render("SCHODY", True, (255, 255, 255))
         screen.blit(stairs_label, (stairs.centerx - stairs_label.get_width() // 2, stairs.top - 30))
 
@@ -156,7 +152,6 @@ class SideView:
         title = self.font.render(f"Korytarz - pietro {self.floor_number}", True, (255, 255, 255))
         screen.blit(title, (20, 20))
 
-        # Persistent inventory HUD in the top-right corner.
         if self.has_key:
             self._draw_key_icon(screen, SCREEN_WIDTH - 65, 20, scale=1)
 
@@ -165,10 +160,10 @@ class SideView:
         else:
             room_id = self._nearby_door()
             if room_id == "study" and not self.study_unlocked:
-                prompt_text = "Zamkniete - znajdz klucz przy schodach" if not self.has_key else "Nacisnij E, aby odblokowac; potem E, aby wejsc"
+                prompt_text = "Zamkniete - znajdz klucz obok schodow" if not self.has_key else "Nacisnij E, aby odblokowac; potem E, aby wejsc"
             elif room_id:
                 prompt_text = f"Nacisnij E, aby wejsc: {ROOM_LABELS[room_id]}"
             else:
-                prompt_text = "Podejdz do drzwi lub kliknij klucz przy schodach"
+                prompt_text = "Podejdz do drzwi lub kliknij klucz obok schodow"
         hint = self.small_font.render(prompt_text, True, (220, 220, 220))
         screen.blit(hint, (20, 60))
