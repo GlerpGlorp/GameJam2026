@@ -6,7 +6,7 @@ from settings import FPS, SCREEN_HEIGHT, SCREEN_WIDTH
 
 
 class Game:
-    """Main coordinator: initializes Pygame and runs the game loop."""
+    """Main coordinator for Pygame, scenes, and shared quest/inventory state."""
 
     def __init__(self):
         pygame.init()
@@ -15,15 +15,23 @@ class Game:
         self.clock = pygame.time.Clock()
         self.running = True
 
+        self.quest_state = {
+            "meal_ready": False,
+            "meal_delivered": False,
+            "toys_collected": set(),
+            "toys_delivered": False,
+            "office_seen": False,
+            "bathroom_done": False,
+            "flashlight_on": False,
+        }
         self.scenes = {
-            "side": SideView(),
-            "top": TopDown(),
+            "side": SideView(self.quest_state),
+            "top": TopDown(self.quest_state),
         }
         self.current_scene_name = "side"
         self.current_scene = self.scenes[self.current_scene_name]
 
     def change_scene(self, scene_name, scene_argument=None):
-        """Switch scenes and optionally select a room on entry."""
         if scene_name not in self.scenes:
             return
 
@@ -58,7 +66,6 @@ class Game:
             self.update()
             self.draw()
             self.clock.tick(FPS)
-
         pygame.quit()
 
 
