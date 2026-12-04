@@ -7,11 +7,11 @@ from settings import SCREEN_HEIGHT, SCREEN_WIDTH
 WALL_THICKNESS = 20
 LIGHT_RADIUS = 190
 TOY_COLORS = {
-    "czerwony klocek": (235, 65, 65),
-    "niebieski samochodzik": (65, 130, 245),
-    "zielona pilka": (70, 210, 100),
-    "zolty miś": (250, 220, 70),
-    "fioletowa ksiazka": (175, 90, 220),
+    "czerwony klocek": (205, 72, 72),
+    "niebieski samochodzik": (75, 125, 205),
+    "zielona pilka": (76, 175, 95),
+    "zolty miś": (205, 180, 75),
+    "fioletowa ksiazka": (150, 88, 185),
 }
 
 ROOMS = {
@@ -100,9 +100,6 @@ def _draw_brown_table(screen, rect):
     """Draw a sturdy brown table with continuous, full-length legs."""
     shadow = rect.move(3, 4)
     pygame.draw.rect(screen, (55, 39, 30), shadow, border_radius=3)
-
-    # Draw two broad supports from the apron all the way to the floor edge;
-    # this avoids the disconnected-looking short leg fragments.
     support_width = max(15, rect.width // 9)
     support_top = rect.y + max(29, rect.height // 3)
     support_bottom = rect.bottom - 3
@@ -113,11 +110,9 @@ def _draw_brown_table(screen, rect):
                          (support.left, support.bottom), 2)
         pygame.draw.line(screen, (72, 43, 29), support.topright,
                          support.bottomright, 2)
-
     apron = pygame.Rect(rect.x + 7, rect.y + 24, rect.width - 14, max(10, rect.height // 7))
     pygame.draw.rect(screen, (119, 68, 39), apron)
     pygame.draw.line(screen, (83, 47, 29), apron.bottomleft, apron.bottomright, 2)
-
     top_height = max(24, rect.height // 3)
     top = pygame.Rect(rect.x, rect.y, rect.width, top_height)
     pygame.draw.rect(screen, (133, 77, 43), top, border_radius=4)
@@ -132,15 +127,12 @@ def _draw_brown_table(screen, rect):
 
 def _draw_desk_cabinet(screen, rect):
     """Draw the father's desk as a dark wooden cabinet, with no separate legs."""
-    # Cabinet body clearly distinguishes the storage base from its thick top.
     body = pygame.Rect(rect.x + 5, rect.y + rect.height // 3, rect.width - 10,
                        rect.height - rect.height // 3 - 3)
     pygame.draw.rect(screen, (64, 42, 31), body)
     pygame.draw.rect(screen, (105, 67, 43), body, 2)
     pygame.draw.rect(screen, (84, 53, 36),
                      pygame.Rect(body.x + 5, body.y + 5, body.width - 10, body.height - 8))
-
-    # Two cabinet doors and a center seam make the base read as a komoda.
     panel_gap = 4
     panel_width = max(1, (body.width - 16 - panel_gap) // 2)
     panel_height = max(1, body.height - 16)
@@ -149,9 +141,7 @@ def _draw_desk_cabinet(screen, rect):
                             body.y + 6, panel_width, panel_height)
         pygame.draw.rect(screen, (112, 72, 45), panel)
         pygame.draw.rect(screen, (74, 47, 34), panel, 2)
-        handle_x = panel.right - 7
-        pygame.draw.circle(screen, (214, 174, 91), (handle_x, panel.centery), 2)
-
+        pygame.draw.circle(screen, (214, 174, 91), (panel.right - 7, panel.centery), 2)
     top_height = max(18, rect.height // 4)
     top = pygame.Rect(rect.x, rect.y, rect.width, top_height)
     pygame.draw.rect(screen, (61, 39, 29), top.move(2, 3), border_radius=3)
@@ -170,7 +160,6 @@ def _draw_sofa(screen, rect):
     back_height = max(28, rect.height // 3)
     seat_y = rect.y + back_height + 13
     seat_height = rect.bottom - seat_y - 15
-
     pygame.draw.rect(screen, (164, 129, 96),
                      (rect.x + 4, rect.y + 13, arm_width, rect.height - 23), border_radius=6)
     pygame.draw.rect(screen, (164, 129, 96),
@@ -180,7 +169,6 @@ def _draw_sofa(screen, rect):
                      (rect.x + 9, rect.y + 20), (rect.x + 9, rect.bottom - 21), 3)
     pygame.draw.line(screen, (207, 177, 139),
                      (rect.right - 10, rect.y + 20), (rect.right - 10, rect.bottom - 21), 3)
-
     cushion_gap = 5
     inner_left = rect.x + arm_width + 7
     inner_width = rect.width - 2 * (arm_width + 7)
@@ -194,7 +182,6 @@ def _draw_sofa(screen, rect):
         pygame.draw.line(screen, (157, 125, 94),
                          (cushion.x + 7, cushion.bottom - 5),
                          (cushion.right - 7, cushion.bottom - 5), 2)
-
     seat = pygame.Rect(inner_left, seat_y, inner_width, seat_height)
     pygame.draw.rect(screen, (174, 139, 103), seat, border_radius=5)
     pygame.draw.rect(screen, (198, 164, 127), seat.inflate(-5, -5), border_radius=4)
@@ -205,8 +192,7 @@ def _draw_sofa(screen, rect):
                      (rect.right - arm_width - 5, rect.bottom - 13), 3)
     foot_width = max(10, rect.width // 16)
     for foot_x in (rect.x + 20, rect.right - 20 - foot_width):
-        pygame.draw.rect(screen, (48, 47, 43),
-                         (foot_x, rect.bottom - 1, foot_width, 9))
+        pygame.draw.rect(screen, (48, 47, 43), (foot_x, rect.bottom - 1, foot_width, 9))
 
 
 class TopDown:
@@ -497,10 +483,9 @@ class TopDown:
             for toy_name, toy_rect in self.toys.items():
                 if toy_name in self.quest_state["toys_collected"]:
                     continue
-                pygame.draw.rect(screen, TOY_COLORS[toy_name], toy_rect, border_radius=6)
-                pygame.draw.rect(screen, (255, 255, 255), toy_rect, 2, border_radius=6)
-            pygame.draw.rect(screen, (115, 75, 35), self.toy_box, border_radius=5)
-            pygame.draw.rect(screen, (225, 180, 90), self.toy_box, 3, border_radius=5)
+                # Flat, muted blocks avoid a bright white outline that looked like glow.
+                pygame.draw.rect(screen, TOY_COLORS[toy_name], toy_rect)
+            pygame.draw.rect(screen, (100, 67, 38), self.toy_box)
             box_label = self.small_font.render("Pudelko", True, (255, 255, 255))
             screen.blit(box_label, box_label.get_rect(center=self.toy_box.center))
             counter = self.small_font.render(

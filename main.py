@@ -43,6 +43,9 @@ class Game:
         apply_interaction_hints_and_basement(side, top, self.quest_state)
         self.scenes = {"side": side, "top": top}
         self.dialogue_manager = DialogueManager(self.quest_state, self.scenes.values())
+        # Dialogue is drawn once by the game after the active scene, so it stays
+        # visible in both the hallway and top-down rooms.
+        side._draw_dialogue = lambda _screen: None
         self.current_scene_name = "side"
         self.current_scene = self.scenes[self.current_scene_name]
 
@@ -73,6 +76,7 @@ class Game:
 
     def draw(self):
         self.current_scene.draw(self.screen)
+        self.dialogue_manager.draw(self.screen)
         pygame.display.flip()
 
     def run(self):
