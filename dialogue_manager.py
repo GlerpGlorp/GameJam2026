@@ -21,6 +21,11 @@ class DialogueManager:
             self._wrap_message_producer(scene, "handle_event")
             self._wrap_message_producer(scene, "update")
 
+    def enqueue(self, text):
+        """Add a dialogue message to the global queue."""
+        if text:
+            self.pending.append(text)
+
     def _wrap_message_producer(self, scene, method_name):
         original = getattr(scene, method_name)
 
@@ -34,7 +39,7 @@ class DialogueManager:
             if new_text and (new_text != previous_text or new_until != previous_until):
                 self.quest_state["dialogue"] = ""
                 self.quest_state["dialogue_until"] = 0
-                self.pending.append(new_text)
+                self.enqueue(new_text)
             return result
 
         setattr(scene, method_name, types.MethodType(wrapped, scene))
