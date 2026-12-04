@@ -22,11 +22,15 @@ class Game:
         self.current_scene_name = "side"
         self.current_scene = self.scenes[self.current_scene_name]
 
-    def change_scene(self, scene_name):
-        """Switch scenes in one place so main controls game flow."""
-        if scene_name in self.scenes:
-            self.current_scene_name = scene_name
-            self.current_scene = self.scenes[scene_name]
+    def change_scene(self, scene_name, scene_argument=None):
+        """Switch scenes and optionally select a room on entry."""
+        if scene_name not in self.scenes:
+            return
+
+        self.current_scene_name = scene_name
+        self.current_scene = self.scenes[scene_name]
+        if scene_argument is not None and hasattr(self.current_scene, "enter_room"):
+            self.current_scene.enter_room(scene_argument)
 
     def handle_events(self):
         for event in pygame.event.get():
@@ -35,9 +39,10 @@ class Game:
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 self.running = False
             else:
-                # Scenes report a requested transition; main applies it.
                 next_scene = self.current_scene.handle_event(event)
-                if next_scene:
+                if isinstance(next_scene, tuple):
+                    self.change_scene(*next_scene)
+                elif next_scene:
                     self.change_scene(next_scene)
 
     def update(self):

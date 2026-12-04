@@ -7,14 +7,23 @@ from settings import SCREEN_HEIGHT, SCREEN_WIDTH
 class SideView:
     def __init__(self):
         self.player = Player(100, 650, width=40, height=60)
-        self.door = pygame.Rect(650, 550, 100, 160)
         self.floor = pygame.Rect(0, 710, SCREEN_WIDTH, 90)
-        self.font = pygame.font.Font(None, 42)
+        self.font = pygame.font.Font(None, 36)
+
+        corridor_y = 550
+        door_height = 160
+        self.doors = {
+            "kitchen": pygame.Rect(80, corridor_y, 130, door_height),
+            "bedroom": pygame.Rect(260, corridor_y, 100, door_height),
+            "living_room": pygame.Rect(410, corridor_y, 100, door_height),
+            "study": pygame.Rect(560, corridor_y, 100, door_height),
+        }
 
     def handle_event(self, event):
-        if (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
-                and self.door.collidepoint(event.pos)):
-            return "top"
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for room_id, door in self.doors.items():
+                if door.collidepoint(event.pos):
+                    return "top", room_id
         return None
 
     def update(self):
@@ -26,10 +35,25 @@ class SideView:
         self.player.rect.bottom = min(self.player.rect.bottom, self.floor.top)
 
     def draw(self, screen):
-        screen.fill((0, 0, 0))
-        pygame.draw.rect(screen, (80, 80, 80), self.floor)
-        pygame.draw.rect(screen, (139, 69, 19), self.door)
-        self.player.draw(screen)
+        screen.fill((28, 28, 28))
+        pygame.draw.rect(screen, (65, 65, 65), (0, 160, SCREEN_WIDTH, 550))
+        pygame.draw.rect(screen, (100, 100, 100), self.floor)
 
-        label = self.font.render("Side view - click the brown door", True, (255, 255, 255))
-        screen.blit(label, (20, 20))
+        labels = {
+            "kitchen": "KUCHNIA",
+            "bedroom": "SYPIALNIA",
+            "living_room": "SALON",
+            "study": "GABINET",
+        }
+
+        for room_id, door in self.doors.items():
+            pygame.draw.rect(screen, (139, 69, 19), door)
+            pygame.draw.rect(screen, (220, 180, 120), door, 4)
+            label = self.font.render(labels[room_id], True, (255, 255, 255))
+            screen.blit(label, label.get_rect(center=(door.centerx, door.top - 24)))
+
+        self.player.draw(screen)
+        title = self.font.render("Widok boczny - korytarz", True, (255, 255, 255))
+        screen.blit(title, (20, 20))
+        hint = self.font.render("Kliknij jedne z czterech drzwi", True, (220, 220, 220))
+        screen.blit(hint, (20, 60))
