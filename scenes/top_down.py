@@ -58,22 +58,46 @@ ROOMS = {
         "furniture": [
             ("Lozko", pygame.Rect(80, 540, 300, 90)),
             ("Biurko", pygame.Rect(600, 150, 130, 70)),
+            ("Szafa", pygame.Rect(100, 110, 150, 90)),
+            ("Szafka nocna", pygame.Rect(400, 555, 65, 55)),
+            ("Komoda z grami", pygame.Rect(500, 390, 180, 70)),
+            ("Plakat pilkarski", pygame.Rect(500, 250, 150, 18)),
         ],
     },
     "parents_room": {
         "name": "Pokoj rodzicow", "color": (76, 96, 116),
         "bounds": pygame.Rect(80, 40, 640, 720),
-        "furniture": [("Lozko", pygame.Rect(150, 150, 260, 170))],
+        "furniture": [
+            ("Lozko dwuosobowe", pygame.Rect(150, 150, 260, 170)),
+            ("Szafka nocna", pygame.Rect(100, 160, 42, 55)),
+            ("Szafka nocna", pygame.Rect(418, 160, 42, 55)),
+            ("Duza szafa", pygame.Rect(500, 110, 170, 100)),
+            ("Komoda", pygame.Rect(500, 270, 150, 70)),
+            ("Lustro", pygame.Rect(520, 370, 110, 16)),
+        ],
     },
     "my_room": {
         "name": "Moj pokoj", "color": (130, 112, 78),
         "bounds": pygame.Rect(40, 40, 720, 720),
-        "furniture": [("Lozko", pygame.Rect(500, 110, 200, 150))],
+        "furniture": [
+            ("Lozko", pygame.Rect(500, 110, 200, 150)),
+            ("Biurko", pygame.Rect(100, 110, 200, 70)),
+            ("Krzeslo", pygame.Rect(130, 215, 55, 55)),
+            ("Regał na ksiazki", pygame.Rect(500, 360, 180, 70)),
+            ("Szafka nocna", pygame.Rect(430, 140, 55, 55)),
+        ],
     },
     "upstairs_bathroom": {
         "name": "Lazienka na gorze", "color": (90, 125, 145),
         "bounds": pygame.Rect(60, 40, 680, 720),
-        "furniture": [("Wanna", pygame.Rect(100, 110, 260, 100))],
+        "furniture": [
+            ("Wanna", pygame.Rect(100, 110, 260, 100)),
+            ("Umywalka", pygame.Rect(500, 120, 120, 65)),
+            ("Toaleta", pygame.Rect(540, 260, 80, 95)),
+            ("Pralka", pygame.Rect(500, 430, 100, 100)),
+            ("Szafka lazienkowa", pygame.Rect(100, 440, 170, 65)),
+            ("Lustro", pygame.Rect(510, 205, 100, 14)),
+        ],
     },
 }
 
