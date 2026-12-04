@@ -11,7 +11,6 @@ def _paint_player_aura(scene, screen, world_offset_x=0):
     overlay.fill((18, 18, 23))
     center = (scene.player.rect.centerx - world_offset_x, scene.player.rect.centery)
 
-    # A slightly larger ambient light circle is always around the character.
     pygame.draw.circle(overlay, (92, 92, 98), center, 68)
 
     if scene.quest_state.get("flashlight_on", False):
@@ -24,7 +23,6 @@ def _paint_player_aura(scene, screen, world_offset_x=0):
             beam_length = 310
             half_angle = math.radians(31)
 
-            # Fade the beam smoothly toward its outer edge.
             for radius in range(beam_length, 0, -5):
                 fade = radius / beam_length
                 brightness = max(28, int(255 * (1.0 - 0.82 * fade)))
@@ -69,9 +67,8 @@ def _rain_windows(side, screen):
 
 
 def apply_visual_enhancements(side, top):
-    """Scale the side-view props and apply lower windows and player aura."""
+    """Scale side-view props and apply windows and player aura safely."""
 
-    # Make the side-view character noticeably larger and keep it grounded.
     side.player.rect.size = (82, 124)
     side.player.rect.bottom = 710
     side.player.speed = 7
@@ -90,7 +87,6 @@ def apply_visual_enhancements(side, top):
         switch.size = (38, 54)
         switch.topleft = (280, 648)
 
-    # Windows are lower now, in the gaps between the four doorway positions.
     side.rain_windows = [
         pygame.Rect(685, 330, 180, 145),
         pygame.Rect(1195, 330, 180, 145),
@@ -102,20 +98,36 @@ def apply_visual_enhancements(side, top):
         lambda self, screen: _paint_player_aura(self, screen, self.camera_x), side
     )
 
-    # Increase room-view player and major interaction objects.
     top.player.rect.size = (68, 68)
     top.player.speed = 7
 
-    for toy in top.toys.values():
+    for toy in getattr(top, "toys", {}).values():
         toy.width = max(toy.width, 48)
         toy.height = max(toy.height, 42)
 
-    top.toy_box.inflate_ip(22, 18)
-    top.key_rect.size = (44, 24)
-    top.office_key.size = (44, 24)
-    top.toilet_rect.inflate_ip(20, 20)
-    top.family_photo.inflate_ip(20, 16)
-    top.microwave_rect.inflate_ip(20, 14)
+    toy_box = getattr(top, "toy_box", None)
+    if toy_box is not None:
+        toy_box.inflate_ip(22, 18)
+
+    key_rect = getattr(top, "key_rect", None)
+    if key_rect is not None:
+        key_rect.size = (44, 24)
+
+    office_key = getattr(top, "office_key", None)
+    if office_key is not None:
+        office_key.size = (44, 24)
+
+    toilet_rect = getattr(top, "toilet_rect", None)
+    if toilet_rect is not None:
+        toilet_rect.inflate_ip(20, 20)
+
+    family_photo = getattr(top, "family_photo", None)
+    if family_photo is not None:
+        family_photo.inflate_ip(20, 16)
+
+    microwave_rect = getattr(top, "microwave_rect", None)
+    if microwave_rect is not None:
+        microwave_rect.inflate_ip(20, 14)
 
     original_position_objects = top._position_room_objects
 
