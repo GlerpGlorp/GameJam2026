@@ -6,15 +6,12 @@ from settings import FPS, SCREEN_HEIGHT, SCREEN_WIDTH
 
 
 class Game:
-    """Main coordinator for Pygame, scenes, shared quests, and inventory."""
-
     def __init__(self):
         pygame.init()
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         pygame.display.set_caption("Name_of_the_game")
         self.clock = pygame.time.Clock()
         self.running = True
-
         self.quest_state = {
             "meal_cooked": False,
             "meal_ready": False,
@@ -24,8 +21,11 @@ class Game:
             "office_seen": False,
             "bathroom_done": False,
             "flashlight_on": False,
+            "flashlight_epoch": pygame.time.get_ticks(),
             "lights_out": False,
             "has_key": False,
+            "basement_key": False,
+            "family_photo_seen": False,
             "dialogue": "",
             "dialogue_until": 0,
         }

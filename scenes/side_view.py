@@ -1,4 +1,3 @@
-import math
 import pygame
 
 from player import Player
@@ -44,6 +43,7 @@ class SideView:
         }
         self.stair_transition_started = None
         self.stair_transition_switched = False
+        self.rain_windows = [pygame.Rect(x, 72, 150, 70) for x in (330, 820, 1310, 1800, 2290)]
 
     def _say(self, text, duration=4500):
         self.quest_state["dialogue"] = text
@@ -79,48 +79,44 @@ class SideView:
         return rect.move(-self.camera_x, 0)
 
     def handle_event(self, event):
-        if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_f:
-                self.quest_state["flashlight_on"] = not self.quest_state["flashlight_on"]
+        if event.type != pygame.KEYDOWN:
+            return None
+        if event.key == pygame.K_f:
+            self.quest_state["flashlight_on"] = not self.quest_state["flashlight_on"]
+            return None
+        if event.key != pygame.K_e:
+            return None
+        if self.stair_transition_started is not None:
+            return None
+        if self._near_light_switch():
+            if self.quest_state["lights_out"]:
+                self._say("Nie ma prądu. Światła nie działają.")
+            else:
+                self.corridor_light_on[self.floor_number] = not self.corridor_light_on[self.floor_number]
+            return None
+        if self._nearby_stairs():
+            self.stair_transition_started = pygame.time.get_ticks()
+            self.stair_transition_switched = False
+            return None
+
+        room_id = self._nearby_door()
+        if room_id == "brothers_room":
+            if self.quest_state["meal_ready"]:
+                self.quest_state["meal_ready"] = False
+                self.quest_state["meal_delivered"] = True
+                self._say("Zostawiłem kolację pod drzwiami brata.")
+            else:
+                self._say("Nie powinienem teraz wchodzić do pokoju. Brat śpi.")
+            return None
+        if room_id:
+            if self.floor_number == 1 and room_id == "study" and not self.study_unlocked:
+                if not self.quest_state["has_key"]:
+                    self._say("Biuro ojca jest zamknięte. Potrzebuję klucza.")
+                    return None
+                self.study_unlocked = True
+                self._say("Odblokowałem biuro ojca. Naciśnij E ponownie, żeby wejść.")
                 return None
-
-            if event.key == pygame.K_e:
-                if self.stair_transition_started is not None:
-                    return None
-                if self._near_light_switch():
-                    if self.quest_state["lights_out"]:
-                        self._say("Nie ma prądu. Światła nie działają.")
-                    else:
-                        self.corridor_light_on[self.floor_number] = not self.corridor_light_on[self.floor_number]
-                    return None
-
-                if self._nearby_stairs():
-                    self.stair_transition_started = pygame.time.get_ticks()
-                    self.stair_transition_switched = False
-                    return None
-
-                room_id = self._nearby_door()
-                if room_id == "brothers_room":
-                    if self.quest_state["meal_ready"]:
-                        self.quest_state["meal_ready"] = False
-                        self.quest_state["meal_delivered"] = True
-                        if self.quest_state["toys_delivered"]:
-                            self._say("Kolacja gotowa. Teraz muszę iść do toalety.", 6000)
-                        else:
-                            self._say("Zostawiłem kolację pod drzwiami brata.")
-                    else:
-                        self._say("Nie powinienem teraz wchodzić do pokoju. Brat śpi.")
-                    return None
-
-                if room_id:
-                    if self.floor_number == 1 and room_id == "study" and not self.study_unlocked:
-                        if not self.quest_state["has_key"]:
-                            self._say("Biuro ojca jest zamknięte. Potrzebuję klucza.")
-                            return None
-                        self.study_unlocked = True
-                        self._say("Odblokowałem biuro ojca. Naciśnij E ponownie, żeby wejść.")
-                        return None
-                    return "top", room_id
+            return "top", room_id
         return None
 
     def _update_camera(self):
@@ -140,7 +136,6 @@ class SideView:
                 self.stair_transition_switched = False
             self._update_camera()
             return
-
         keys = pygame.key.get_pressed()
         dx = int(keys[pygame.K_d] or keys[pygame.K_RIGHT]) - int(keys[pygame.K_a] or keys[pygame.K_LEFT])
         if dx:
@@ -151,30 +146,44 @@ class SideView:
         self._update_camera()
 
     def _draw_key_icon(self, screen, x, y):
-        yellow = (255, 215, 0)
-        pygame.draw.circle(screen, yellow, (x + 8, y + 8), 7, 3)
-        pygame.draw.line(screen, yellow, (x + 15, y + 8), (x + 32, y + 8), 4)
-        pygame.draw.line(screen, yellow, (x + 25, y + 8), (x + 25, y + 14), 3)
+        gold = (255, 205, 45)
+        dark = (100, 65, 20)
+        pygame.draw.circle(screen, dark, (x + 9, y + 10), 8, 5)
+        pygame.draw.circle(screen, gold, (x + 9, y + 10), 7, 3)
+        pygame.draw.line(screen, gold, (x + 16, y + 10), (x + 34, y + 10), 5)
+        pygame.draw.line(screen, dark, (x + 26, y + 10), (x + 26, y + 17), 4)
+        pygame.draw.line(screen, gold, (x + 26, y + 10), (x + 26, y + 16), 2)
+        pygame.draw.line(screen, gold, (x + 33, y + 10), (x + 33, y + 15), 3)
 
-    def _apply_darkness(self, screen):
-        darkness = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
-        darkness.fill((18, 18, 23))
+    def _draw_rain_windows(self, screen):
+        now = pygame.time.get_ticks()
+        for index, world_window in enumerate(self.rain_windows):
+            window = world_window.move(-self.camera_x, 0)
+            if not screen.get_rect().colliderect(window):
+                continue
+            pygame.draw.rect(screen, (24, 35, 83), window)
+            pygame.draw.rect(screen, (100, 150, 205), window, 4)
+            pygame.draw.line(screen, (100, 150, 205), window.midtop, window.midbottom, 3)
+            pygame.draw.line(screen, (100, 150, 205), window.topleft, window.topright, 3)
+            for drop in range(9):
+                x = window.x + 12 + drop * 16
+                y = window.y + ((now // 18 + drop * 19 + index * 31) % (window.height + 24)) - 12
+                pygame.draw.line(screen, (155, 190, 230), (x, y), (x - 5, y + 13), 2)
+
+    def _draw_darkness(self, screen):
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
+        overlay.fill((18, 18, 23))
         center = (self.player.rect.centerx - self.camera_x, self.player.rect.centery)
-        if self.quest_state["flashlight_on"]:
-            fx, fy = self.facing
-            angle = math.atan2(fy, fx)
-            for radius in range(260, 20, -12):
-                brightness = max(45, 255 - int(radius * 0.72))
-                half_angle = math.radians(31)
-                left = (center[0] + math.cos(angle - half_angle) * radius,
-                        center[1] + math.sin(angle - half_angle) * radius)
-                right = (center[0] + math.cos(angle + half_angle) * radius,
-                         center[1] + math.sin(angle + half_angle) * radius)
-                pygame.draw.polygon(darkness, (brightness, brightness, brightness),
-                                    (center, left, right))
+        flashlight = self.quest_state["flashlight_on"]
+        flicker = flashlight and (pygame.time.get_ticks() - self.quest_state["flashlight_epoch"]) % 5000 < 130
+        if flashlight and not flicker:
+            radius = 240
+            pygame.draw.polygon(overlay, (230, 230, 230), [center,
+                (center[0] + self.facing[0] * radius, center[1] - 95),
+                (center[0] + self.facing[0] * radius, center[1] + 95)])
         else:
-            pygame.draw.circle(darkness, (65, 65, 70), center, 35)
-        screen.blit(darkness, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+            pygame.draw.circle(overlay, (65, 65, 70), center, 35)
+        screen.blit(overlay, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
 
     def _draw_dialogue(self, screen):
         text = self.quest_state["dialogue"]
@@ -215,12 +224,13 @@ class SideView:
         pygame.draw.rect(screen, (100, 100, 100), self._screen_rect(self.floor))
         pygame.draw.line(screen, (125, 125, 125), (-self.camera_x, CORRIDOR_TOP),
                          (WORLD_WIDTH - self.camera_x, CORRIDOR_TOP), 8)
+        self._draw_rain_windows(screen)
+
         stairs = self._screen_rect(self.stairs)
         pygame.draw.rect(screen, (90, 65, 42), stairs)
         for step in range(5):
-            step_rect = pygame.Rect(stairs.left + step * 30, stairs.top + step * 27,
-                                    stairs.width - step * 30, 27)
-            pygame.draw.rect(screen, (150, 120, 85), step_rect)
+            rect = pygame.Rect(stairs.left + step * 30, stairs.top + step * 27, stairs.width - step * 30, 27)
+            pygame.draw.rect(screen, (150, 120, 85), rect)
         screen.blit(self.small_font.render("SCHODY", True, (255, 255, 255)),
                     (stairs.centerx - 35, stairs.top - 30))
 
@@ -241,16 +251,16 @@ class SideView:
 
         pygame.draw.rect(screen, self.player.color, self.player.rect.move(-self.camera_x, 0))
         if not self.corridor_light_on[self.floor_number] or self.quest_state["lights_out"]:
-            self._apply_darkness(screen)
+            self._draw_darkness(screen)
         screen.blit(self.font.render(f"Korytarz - pietro {self.floor_number}", True,
                                      (255, 255, 255)), (20, 20))
         if self.quest_state["has_key"]:
             self._draw_key_icon(screen, SCREEN_WIDTH - 65, 20)
+        if self.quest_state["basement_key"]:
+            screen.blit(self.small_font.render("KLUCZ DO PIWNICY", True, (255, 220, 50)), (20, 92))
         if self.quest_state["meal_ready"]:
             screen.blit(self.small_font.render("TALERZ Z JEDZENIEM", True, (255, 230, 150)),
                         (SCREEN_WIDTH - 190, 48))
-
-        # Shared checklist with the exact same panel in the top-down rooms.
         draw_task_list(screen, self.quest_state)
 
         if self._near_light_switch():

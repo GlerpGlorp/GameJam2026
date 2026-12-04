@@ -63,9 +63,12 @@ class TopDown:
             "fioletowa ksiazka": pygame.Rect(270, 560, 38, 30),
         }
         self.toy_box = pygame.Rect(650, 560, 70, 60)
-        self.office_inspect = pygame.Rect(500, 140, 170, 90)
+        self.office_inspect = pygame.Rect(500, 260, 170, 90)
+        self.office_key = pygame.Rect(455, 390, 34, 18)
+        self.family_photo = pygame.Rect(120, 170, 112, 82)
         self.toilet_rect = pygame.Rect(560, 440, 90, 110)
-        self.key_rect = pygame.Rect(420, 590, 30, 14)
+        # Key rests on the counter immediately beside the bathroom sink.
+        self.key_rect = pygame.Rect(665, 218, 34, 18)
         self.toilet_phase = None
         self.toilet_phase_started = 0
         self._position_room_objects()
@@ -128,13 +131,14 @@ class TopDown:
         self.toilet_phase = "out"
         self.toilet_phase_started = pygame.time.get_ticks()
 
+    def _near_key(self):
+        return self.room_id == "bathroom" and self._near_rect(self.key_rect, 48)
+
+    def _near_office_key(self):
+        return self.room_id == "study" and self._near_rect(self.office_key, 45)
+
     def handle_event(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if (self.room_id == "bathroom" and not self.quest_state["has_key"]
-                    and self._near_rect(self.key_rect, 50) and self.key_rect.collidepoint(event.pos)):
-                self.quest_state["has_key"] = True
-                self._say("Znalazłem klucz przy toalecie.")
-                return None
             if (self.room_id == "kitchen" and self._near_microwave()
                     and self.microwave_rect.collidepoint(event.pos)
                     and self.microwave_started_at is None and not self.quest_state["meal_cooked"]
@@ -142,56 +146,69 @@ class TopDown:
                 self.microwave_started_at = pygame.time.get_ticks()
                 self._say("Mikrofalówka działa. Poczekam 10 sekund.")
 
-        if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_f:
-                self.quest_state["flashlight_on"] = not self.quest_state["flashlight_on"]
-                return None
-            if event.key == pygame.K_e:
-                if self._can_use_toilet():
-                    self._start_toilet_fade()
-                    return None
-                if self._near_light_switch():
-                    if self.quest_state["lights_out"]:
-                        self._say("Nie ma prądu. Świateł nie da się już włączyć.")
+        if event.type != pygame.KEYDOWN:
+            return None
+        if event.key == pygame.K_f:
+            self.quest_state["flashlight_on"] = not self.quest_state["flashlight_on"]
+            return None
+        if event.key != pygame.K_e:
+            return None
+
+        if self._can_use_toilet():
+            self._start_toilet_fade()
+            return None
+        if self._near_key() and not self.quest_state["has_key"]:
+            self.quest_state["has_key"] = True
+            self._say("Pewnie tacie wypadł klucz do gabinetu, jak wychodził. Mam wreszcie szansę zajrzeć do jego gabinetu.", 7500)
+            return None
+        if self._near_light_switch():
+            if self.quest_state["lights_out"]:
+                self._say("Nie ma prądu. Świateł nie da się już włączyć.")
+            else:
+                self.lights_on[self.room_id] = not self.lights_on[self.room_id]
+            return None
+        if self.room_id == "kitchen" and self._near_microwave():
+            if self.quest_state["meal_cooked"] and not self.quest_state["meal_ready"]:
+                self.quest_state["meal_cooked"] = False
+                self.quest_state["meal_ready"] = True
+                self._say("Wziąłem talerz z jedzeniem.")
+            elif self.microwave_started_at is None and not self.quest_state["meal_cooked"] and not self.quest_state["meal_ready"]:
+                self.microwave_started_at = pygame.time.get_ticks()
+                self._say("Mikrofalówka działa. Poczekam 10 sekund.")
+            return None
+
+        if self.room_id == "my_room":
+            for name, rect in self.toys.items():
+                if name not in self.quest_state["toys_collected"] and self._near_rect(rect, 30):
+                    self.quest_state["toys_collected"].add(name)
+                    count = len(self.quest_state["toys_collected"])
+                    if count == len(self.toys):
+                        self._say("Zabawki zebrane. Zanieś je do pudełka.")
                     else:
-                        self.lights_on[self.room_id] = not self.lights_on[self.room_id]
+                        self._say(f"Podniosłem zabawkę ({count}/5).")
                     return None
-                if self.room_id == "kitchen" and self._near_microwave():
-                    if self.quest_state["meal_cooked"] and not self.quest_state["meal_ready"]:
-                        self.quest_state["meal_cooked"] = False
-                        self.quest_state["meal_ready"] = True
-                        self._say("Wziąłem talerz z jedzeniem.")
-                    elif self.microwave_started_at is None and not self.quest_state["meal_cooked"] and not self.quest_state["meal_ready"]:
-                        self.microwave_started_at = pygame.time.get_ticks()
-                        self._say("Mikrofalówka działa. Poczekam 10 sekund.")
-                    return None
-                if self.room_id == "my_room":
-                    for name, rect in self.toys.items():
-                        if name not in self.quest_state["toys_collected"] and self._near_rect(rect, 30):
-                            self.quest_state["toys_collected"].add(name)
-                            count = len(self.quest_state["toys_collected"])
-                            if count == len(self.toys):
-                                if self.quest_state["meal_delivered"]:
-                                    self._say("Zabawki posprzątane. Teraz muszę iść do toalety.", 6000)
-                                else:
-                                    self._say("Zabawki posprzątane. Została jeszcze kolacja.")
-                            else:
-                                self._say(f"Podniosłem zabawkę ({count}/5).")
-                            return None
-                    if (len(self.quest_state["toys_collected"]) == len(self.toys)
-                            and not self.quest_state["toys_delivered"] and self._near_rect(self.toy_box, 45)):
-                        self.quest_state["toys_delivered"] = True
-                        if self.quest_state["meal_delivered"]:
-                            self._say("Zabawki odłożone. Teraz muszę iść do toalety.", 6000)
-                        else:
-                            self._say("Zabawki odłożone. Została jeszcze kolacja.")
-                        return None
-                if self.room_id == "study" and self._near_rect(self.office_inspect, 45):
-                    self.quest_state["office_seen"] = True
-                    self._say("Sprawdziłem biuro ojca.")
-                    return None
-                if self._at_exit():
-                    return "side", self.room_id
+            if (len(self.quest_state["toys_collected"]) == len(self.toys)
+                    and not self.quest_state["toys_delivered"] and self._near_rect(self.toy_box, 45)):
+                self.quest_state["toys_delivered"] = True
+                self._say("Zabawki odłożone do pudełka.")
+                return None
+
+        if self.room_id == "study":
+            if self._near_office_key() and not self.quest_state["basement_key"]:
+                self.quest_state["basement_key"] = True
+                self._say("Znalazłem klucz do piwnicy w biurku ojca.")
+                return None
+            if self._near_rect(self.family_photo, 45) and not self.quest_state["family_photo_seen"]:
+                self.quest_state["family_photo_seen"] = True
+                self._say("To nasze rodzinne zdjęcie. Wszyscy wyglądaliśmy wtedy na szczęśliwych.")
+                return None
+            if self._near_rect(self.office_inspect, 45):
+                self.quest_state["office_seen"] = True
+                self._say("Sprawdziłem biuro ojca.")
+                return None
+
+        if self._at_exit():
+            return "side", self.room_id
         return None
 
     def _move_axis(self, amount, axis, bounds, furniture):
@@ -228,24 +245,27 @@ class TopDown:
         dx = int(keys[pygame.K_d] or keys[pygame.K_RIGHT]) - int(keys[pygame.K_a] or keys[pygame.K_LEFT])
         dy = int(keys[pygame.K_s] or keys[pygame.K_DOWN]) - int(keys[pygame.K_w] or keys[pygame.K_UP])
         if dx or dy:
-            self.facing = (dx, dy)
             length = math.hypot(dx, dy)
             self.facing = (dx / length, dy / length)
         room = ROOMS[self.room_id]
         walkable = room["bounds"].inflate(-WALL_THICKNESS * 2, -WALL_THICKNESS * 2)
         self._move_axis(dx * self.player.speed, "x", walkable, room["furniture"])
         self._move_axis(dy * self.player.speed, "y", walkable, room["furniture"])
-
         if self.microwave_started_at is not None and self._timer_remaining() == 0:
             self.microwave_started_at = None
             self.quest_state["meal_cooked"] = True
             self._say("Jedzenie gotowe. Podejdź do mikrofalówki i naciśnij E, żeby wyjąć talerz.", 6000)
 
+    def _flashlight_flickering(self):
+        elapsed = pygame.time.get_ticks() - self.quest_state["flashlight_epoch"]
+        return elapsed % 5000 < 130
+
     def _draw_darkness(self, screen):
         darkness = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
         darkness.fill((16, 16, 20))
         center = self.player.rect.center
-        if self.quest_state["flashlight_on"]:
+        flashlight_on = self.quest_state["flashlight_on"] and not self._flashlight_flickering()
+        if flashlight_on:
             angle = math.atan2(self.facing[1], self.facing[0])
             half_angle = math.radians(30)
             for radius in range(260, 20, -12):
@@ -295,6 +315,23 @@ class TopDown:
         overlay.set_alpha(alpha)
         screen.blit(overlay, (0, 0))
 
+    def _draw_key(self, screen, rect):
+        gold = (255, 205, 45)
+        pygame.draw.circle(screen, (95, 62, 18), (rect.x + 9, rect.y + 10), 8, 5)
+        pygame.draw.circle(screen, gold, (rect.x + 9, rect.y + 10), 7, 3)
+        pygame.draw.line(screen, gold, (rect.x + 16, rect.y + 10), (rect.right + 8, rect.y + 10), 5)
+        pygame.draw.line(screen, gold, (rect.x + 27, rect.y + 10), (rect.x + 27, rect.y + 17), 4)
+        pygame.draw.line(screen, gold, (rect.right + 5, rect.y + 10), (rect.right + 5, rect.y + 15), 3)
+
+    def _draw_family_photo(self, screen):
+        pygame.draw.rect(screen, (115, 75, 38), self.family_photo.inflate(12, 12))
+        pygame.draw.rect(screen, (218, 203, 160), self.family_photo)
+        pygame.draw.rect(screen, (100, 150, 180), self.family_photo.inflate(-8, -8))
+        people = [((240, 190, 140), 143), ((220, 170, 125), 169), ((245, 205, 160), 195)]
+        for skin, x in people:
+            pygame.draw.circle(screen, skin, (x, 197), 9)
+            pygame.draw.rect(screen, (75 + (x % 60), 75, 130), (x - 8, 207, 16, 25), border_radius=4)
+
     def draw(self, screen):
         room = ROOMS[self.room_id]
         screen.fill((25, 25, 25))
@@ -312,12 +349,10 @@ class TopDown:
             screen.blit(label, label.get_rect(center=rect.center))
 
         if self.room_id == "bathroom" and not self.quest_state["has_key"]:
-            pygame.draw.circle(screen, (255, 215, 0), self.key_rect.center, 10, 4)
-            pygame.draw.line(screen, (255, 215, 0), (self.key_rect.centerx + 8, self.key_rect.centery),
-                             (self.key_rect.right + 12, self.key_rect.centery), 4)
-            if self._near_rect(self.key_rect, 50):
-                screen.blit(self.small_font.render("Kliknij, aby podniesc klucz", True, (255, 230, 80)),
-                            (self.key_rect.left - 70, self.key_rect.top - 25))
+            self._draw_key(screen, self.key_rect)
+            if self._near_key():
+                screen.blit(self.small_font.render("E: podnies klucz", True, (255, 230, 80)),
+                            (self.key_rect.left - 45, self.key_rect.top - 25))
 
         if self.room_id == "my_room":
             for name, rect in self.toys.items():
@@ -342,7 +377,14 @@ class TopDown:
                             (self.microwave_rect.left - 55, self.microwave_rect.top - 24))
 
         if self.room_id == "study":
-            pygame.draw.rect(screen, (140, 95, 55), self.office_inspect, 3)
+            self._draw_family_photo(screen)
+            screen.blit(self.small_font.render("Zdjecie rodzinne", True, (255, 255, 255)), (112, 265))
+            if not self.quest_state["basement_key"]:
+                self._draw_key(screen, self.office_key)
+                screen.blit(self.small_font.render("Klucz do piwnicy", True, (255, 225, 120)),
+                            (self.office_key.x - 35, self.office_key.y - 22))
+            if self.quest_state["family_photo_seen"]:
+                screen.blit(self.small_font.render("Rodzinne wspomnienie", True, (255, 255, 255)), (110, 285))
 
         switch_color = (245, 220, 100) if self.lights_on[self.room_id] else (100, 65, 50)
         pygame.draw.rect(screen, switch_color, self.light_switch, border_radius=4)
@@ -353,16 +395,21 @@ class TopDown:
         screen.blit(self.font.render(room["name"], True, (255, 255, 255)), (35, 32))
         draw_task_list(screen, self.quest_state)
         if self.quest_state["has_key"]:
-            screen.blit(self.small_font.render("KLUCZ", True, (255, 220, 50)), (SCREEN_WIDTH - 90, 20))
+            screen.blit(self.small_font.render("KLUCZ DO GABINETU", True, (255, 220, 50)), (SCREEN_WIDTH - 200, 20))
+        if self.quest_state["basement_key"]:
+            screen.blit(self.small_font.render("KLUCZ DO PIWNICY", True, (255, 220, 50)), (SCREEN_WIDTH - 200, 44))
         if self.quest_state["meal_ready"]:
             screen.blit(self.small_font.render("TALERZ W EKWIPUNKU", True, (255, 235, 130)),
-                        (SCREEN_WIDTH - 190, 44))
-        if self.quest_state["flashlight_on"]:
-            screen.blit(self.small_font.render("LATARKA: ON (F)", True, (255, 230, 90)),
-                        (SCREEN_WIDTH - 155, 68))
+                        (SCREEN_WIDTH - 190, 68))
 
         if self._can_use_toilet():
             prompt = "Nacisnij E, aby skorzystac z toalety"
+        elif self._near_key() and not self.quest_state["has_key"]:
+            prompt = "E: podnies klucz do gabinetu"
+        elif self._near_office_key() and not self.quest_state["basement_key"]:
+            prompt = "E: podnies klucz do piwnicy"
+        elif self.room_id == "study" and self._near_rect(self.family_photo, 45):
+            prompt = "E: obejrzyj rodzinne zdjecie"
         elif self._near_light_switch():
             prompt = "Brak pradu" if self.quest_state["lights_out"] else "E: wlacz/wylacz swiatlo"
         elif self.room_id == "kitchen" and self._near_microwave():
