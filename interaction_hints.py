@@ -1,4 +1,3 @@
-import math
 import types
 
 import pygame
@@ -6,12 +5,10 @@ import pygame
 from scenes.side_view import FLOOR_TWO_ROOM_ORDER, ROOM_ORDER
 from scenes.top_down import ROOMS
 
-
 BUTTON_SIZE = (42, 34)
 
 
 def _draw_floating_e(screen, font, anchor, phase=0):
-    """Draw an animated E keycap floating over an available interaction."""
     x, y = anchor
     y += round(math.sin(pygame.time.get_ticks() / 220 + phase) * 5)
     rect = pygame.Rect(0, 0, *BUTTON_SIZE)
@@ -38,8 +35,7 @@ def _top_interaction(top):
         return top.light_switch
 
     if top.room_id == "kitchen":
-        kitchen_items = ROOMS["kitchen"]["furniture"]
-        fridge = next(rect for name, rect in kitchen_items if name == "Lodowka")
+        fridge = next(rect for name, rect in ROOMS["kitchen"]["furniture"] if name == "Lodowka")
         if (top._near_rect(fridge, 40) and top.quest_state.get("hand_item") is None
                 and not top.quest_state.get("meal_delivered")
                 and not top.quest_state.get("meal_ready")
@@ -119,7 +115,7 @@ def apply_interaction_hints_and_basement(side, top, quest_state):
                 and self._near_rect(self.fuse_box_rect, 48)):
             self.quest_state["fuse_box_opened"] = True
             self.quest_state["dialogue"] = "Jest pusta?!?!?"
-            self.quest_state["dialogue_until"] = pygame.time.get_ticks() + 5000
+            self.quest_state["dialogue_until"] = pygame.time.get_ticks() + 1000
             return None
         return original_top_event(event)
 
@@ -139,6 +135,7 @@ def apply_interaction_hints_and_basement(side, top, quest_state):
             _draw_floating_e(screen, self.small_font, (target.centerx, target.top - 8))
 
     top.draw = types.MethodType(draw_top_with_hints, top)
+
     original_side_draw = side.draw
 
     def draw_side_with_hints(self, screen):

@@ -13,11 +13,11 @@ TOY_ITEMS = {
     "fioletowa ksiazka": "toy_5",
 }
 ITEM_LABELS = {
-    "toy_1": "Zabawka 1",
-    "toy_2": "Zabawka 2",
-    "toy_3": "Zabawka 3",
-    "toy_4": "Zabawka 4",
-    "toy_5": "Zabawka 5",
+    "toy_1": "Zabawka",
+    "toy_2": "Zabawka",
+    "toy_3": "Zabawka",
+    "toy_4": "Zabawka",
+    "toy_5": "Zabawka",
     "dinner_raw": "Kolacja niegotowa",
     "dinner_cooked": "Kolacja ugotowana",
     "flashlight": "Latarka",
@@ -32,7 +32,7 @@ BUSY_HAND_ITEMS = TOY_ITEM_VALUES | FOOD_ITEMS | KEY_ITEMS
 
 def _say(state, text):
     state["dialogue"] = text
-    state["dialogue_until"] = pygame.time.get_ticks() + 5000
+    state["dialogue_until"] = pygame.time.get_ticks() + 1000
 
 
 def _draw_hand_slot(screen, font, state):
@@ -46,7 +46,6 @@ def _draw_hand_slot(screen, font, state):
 
 
 def _draw_padlock(screen, rect):
-    """Draw a clear padlock on a locked basement door."""
     center_x, center_y = rect.center
     pygame.draw.arc(screen, (235, 205, 112),
                     pygame.Rect(center_x - 13, center_y - 19, 26, 29), 0, 3.14159, 5)
@@ -59,7 +58,6 @@ def _draw_padlock(screen, rect):
 
 
 def _hide_key_hud_and_sprites(scene, original_draw, screen, is_top):
-    """Hide legacy key icons/text while retaining actual key inventory state."""
     state = scene.quest_state
     old_has_key = state.get("has_key", False)
     old_basement_key = state.get("basement_key", False)
@@ -83,7 +81,6 @@ def _hide_key_hud_and_sprites(scene, original_draw, screen, is_top):
 
 
 def apply_inventory_and_basement_lock(side, top, quest_state):
-    """Add key pickup/use, one-item hand slot, meal steps, and toy deposits."""
     quest_state.setdefault("hand_item", None)
     quest_state.setdefault("toys_deposited", set())
     quest_state.setdefault("basement_unlocked", False)
@@ -100,7 +97,7 @@ def apply_inventory_and_basement_lock(side, top, quest_state):
 
         if event.key == pygame.K_f:
             if held in BUSY_HAND_ITEMS:
-                _say(state, "Mam zajęte ręce. Najpierw odłóż trzymany przedmiot.")
+                _say(state, "Mam zajęte ręce.")
             elif held == "flashlight":
                 state["hand_item"] = None
                 state["flashlight_on"] = False
@@ -112,45 +109,43 @@ def apply_inventory_and_basement_lock(side, top, quest_state):
         if event.key != pygame.K_e or self.toilet_phase is not None:
             return original_top_event(event)
 
-        # Pick up the bathroom key into the sole hand slot; it disappears from the room.
         if self._near_key() and not state.get("has_key", False):
             if held is None:
                 state["hand_item"] = "key_study"
                 state["has_key"] = True
-                _say(state, "Podniosłem klucz do biura.")
+                _say(state, "Podniosłem klucz.")
             else:
-                _say(state, "Mam zajęte ręce. Nie mogę teraz podnieść klucza.")
+                _say(state, "Mam zajęte ręce.")
             return None
 
-        # The key to the basement is found behind the family photo and also takes a hand slot.
         if (self.room_id == "study"
                 and (self._near_rect(self.family_photo_rect, 48)
                      or self._near_rect(self.office_inspect, 45))):
             if held is not None:
-                _say(state, "Mam zajęte ręce. Najpierw odłóż trzymany przedmiot.")
+                _say(state, "Mam zajęte ręce.")
                 return None
             if not state.get("family_photo_seen", False):
                 state["family_photo_seen"] = True
                 state["office_seen"] = True
                 state["basement_key"] = True
                 state["hand_item"] = "key_basement"
-                _say(state, "Za zdjęciem znalazłem klucz do piwnicy.")
+                _say(state, "Znalazłem klucz.")
             else:
-                _say(state, "Za zdjęciem nie ma już nic więcej.")
+                _say(state, "Nie ma nic więcej.")
             return None
 
         if self.room_id == "kitchen":
             if self._near_rect(fridge, 40):
                 if held is not None:
-                    _say(state, "Mam już coś w ręce. Nie mogę wyjąć kolacji z lodówki.")
+                    _say(state, "Mam zajęte ręce.")
                 elif state.get("meal_delivered"):
-                    _say(state, "Kolacja została już zaniesiona bratu.")
+                    _say(state, "Kolacja już została zabrana.")
                 elif state.get("meal_ready") or self.microwave_started_at is not None:
-                    _say(state, "Kolacja jest już w mikrofalówce.")
+                    _say(state, "Kolacja jest w mikrofalówce.")
                 else:
                     state["hand_item"] = "dinner_raw"
                     state["dinner_raw_collected"] = True
-                    _say(state, "Wyjąłem niegotową kolację z lodówki.")
+                    _say(state, "Wyjąłem kolację.")
                 return None
 
             if self._near_microwave():
@@ -159,29 +154,29 @@ def apply_inventory_and_basement_lock(side, top, quest_state):
                     state["dinner_raw_collected"] = False
                     state["meal_ready"] = False
                     self.microwave_started_at = pygame.time.get_ticks()
-                    _say(state, "Włożyłem kolację do mikrofalówki. Poczekaj, aż się podgrzeje.")
+                    _say(state, "Włożyłem kolację.")
                 elif state.get("meal_ready") and held is None:
                     state["hand_item"] = "dinner_cooked"
                     state["meal_ready"] = False
                     self.microwave_started_at = None
-                    _say(state, "Kolacja jest gotowa. Wyjąłem ją z mikrofalówki.")
+                    _say(state, "Kolacja gotowa.")
                 elif held is not None:
-                    _say(state, "Mam zajęte ręce. Nie mogę teraz obsłużyć mikrofalówki.")
+                    _say(state, "Mam zajęte ręce.")
                 elif self.microwave_started_at is not None:
-                    _say(state, "Kolacja jeszcze się podgrzewa.")
+                    _say(state, "Kolacja się podgrzewa.")
                 else:
-                    _say(state, "Najpierw wyjmij kolację z lodówki.")
+                    _say(state, "Najpierw wyjmij kolację.")
                 return None
 
         if self.room_id == "my_room":
             for toy_name, toy_rect in self.toys.items():
                 if toy_name not in state["toys_collected"] and self._near_rect(toy_rect, 30):
                     if held is not None:
-                        _say(state, "Mam już coś w ręce. Najpierw odłóż ten przedmiot.")
+                        _say(state, "Mam zajęte ręce.")
                     else:
                         state["toys_collected"].add(toy_name)
                         state["hand_item"] = TOY_ITEMS[toy_name]
-                        _say(state, f"Podniosłem {ITEM_LABELS[TOY_ITEMS[toy_name]].lower()}.")
+                        _say(state, "Podniosłem zabawkę.")
                     return None
 
             if self._near_rect(self.toy_box, 35):
@@ -191,15 +186,15 @@ def apply_inventory_and_basement_lock(side, top, quest_state):
                     state["hand_item"] = None
                     if len(state["toys_deposited"]) == len(self.toys):
                         state["toys_delivered"] = True
-                        _say(state, "Włożyłem wszystkie zabawki do pudełka!")
+                        _say(state, "Włożyłem wszystkie zabawki.")
                     else:
-                        _say(state, "Odłożyłem zabawkę do pudełka.")
+                        _say(state, "Odłożyłem zabawkę.")
                 elif held is None and len(state["toys_deposited"]) == len(self.toys):
                     return None
                 elif held is not None:
-                    _say(state, "Do pudełka mogę włożyć tylko zabawkę.")
+                    _say(state, "Mogę włożyć tylko zabawkę.")
                 else:
-                    _say(state, "Podejdź z zabawką, żeby włożyć ją do pudełka.")
+                    _say(state, "Podejdź z zabawką.")
                 return None
 
         return original_top_event(event)
@@ -213,7 +208,7 @@ def apply_inventory_and_basement_lock(side, top, quest_state):
             state = self.quest_state
             held = state.get("hand_item")
             if held in BUSY_HAND_ITEMS:
-                _say(state, "Mam zajęte ręce. Najpierw odłóż trzymany przedmiot.")
+                _say(state, "Mam zajęte ręce.")
             elif held == "flashlight":
                 state["hand_item"] = None
                 state["flashlight_on"] = False
@@ -230,9 +225,9 @@ def apply_inventory_and_basement_lock(side, top, quest_state):
                     state["hand_item"] = None
                     state["has_key"] = False
                     self.study_unlocked = True
-                    _say(state, "Użyłem klucza i otworzyłem biuro. Naciśnij E ponownie, żeby wejść.")
+                    _say(state, "Otworzyłem biuro.")
                 else:
-                    _say(state, "Biuro ojca jest zamknięte. Potrzebuję klucza.")
+                    _say(state, "Biuro jest zamknięte.")
                 return None
 
             if self.floor_number == 1 and room_id == "living_room" and not state.get("basement_unlocked"):
@@ -240,24 +235,24 @@ def apply_inventory_and_basement_lock(side, top, quest_state):
                     state["hand_item"] = None
                     state["basement_key"] = False
                     state["basement_unlocked"] = True
-                    _say(state, "Użyłem klucza i otworzyłem kłódkę do piwnicy.")
+                    _say(state, "Otworzyłem piwnicę.")
                 else:
-                    _say(state, "Piwnica jest zamknięta na kłódkę. Potrzebuję klucza.")
+                    _say(state, "Piwnica jest zamknięta.")
                 return None
 
             if room_id == "brothers_room":
                 if state.get("hand_item") == "dinner_cooked":
                     state["hand_item"] = None
                     state["meal_delivered"] = True
-                    _say(state, "Zostawiłem ugotowaną kolację pod drzwiami brata.")
+                    _say(state, "Zostawiłem kolację.")
                 elif state.get("hand_item") in ("dinner_raw", "flashlight"):
-                    _say(state, "Brat czeka na ugotowaną kolację.")
+                    _say(state, "Brat czeka na kolację.")
                 elif state.get("hand_item") in TOY_ITEM_VALUES:
-                    _say(state, "Mam zabawkę w ręce. Najpierw odłóż ją do pudełka.")
+                    _say(state, "Najpierw odłóż zabawkę.")
                 elif not state.get("meal_delivered"):
-                    _say(state, "Nie mam ugotowanej kolacji. Brat śpi.")
+                    _say(state, "Brat śpi.")
                 else:
-                    _say(state, "Kolacja została już dostarczona.")
+                    _say(state, "Kolacja dostarczona.")
                 return None
 
         return original_side_event(event)

@@ -23,6 +23,7 @@ class Game:
             "meal_ready": False,
             "meal_delivered": False,
             "toys_collected": set(),
+            "toys_deposited": set(),
             "toys_delivered": False,
             "office_seen": False,
             "bathroom_done": False,
@@ -36,7 +37,6 @@ class Game:
             "basement_unlocked": False,
             "dinner_raw_collected": False,
             "hand_item": None,
-            "toys_deposited": set(),
             "dialogue": "",
             "dialogue_until": 0,
             "dialogue_queue": [],
@@ -51,6 +51,7 @@ class Game:
         self.scenes = {"side": side, "top": top}
         self.dialogue_manager = DialogueManager(self.quest_state, self.scenes.values())
         side._draw_dialogue = lambda _screen: None
+        top._draw_dialogue = lambda _screen: None
         self.current_scene_name = "side"
         self.current_scene = self.scenes[self.current_scene_name]
 

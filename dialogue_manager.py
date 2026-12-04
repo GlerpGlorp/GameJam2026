@@ -12,8 +12,8 @@ class DialogueManager:
     def __init__(self, quest_state, scenes):
         self.quest_state = quest_state
         self.pending = quest_state.setdefault("dialogue_queue", [])
-        self.active_text = quest_state.get("dialogue", "")
-        self.active_until = quest_state.get("dialogue_until", 0)
+        self.active_text = ""
+        self.active_until = 0
         self.font = pygame.font.Font(None, 34)
         self.padding = 18
 
@@ -32,8 +32,8 @@ class DialogueManager:
             new_until = self.quest_state.get("dialogue_until", 0)
 
             if new_text and (new_text != previous_text or new_until != previous_until):
-                self.quest_state["dialogue"] = previous_text
-                self.quest_state["dialogue_until"] = previous_until
+                self.quest_state["dialogue"] = ""
+                self.quest_state["dialogue_until"] = 0
                 self.pending.append(new_text)
             return result
 
