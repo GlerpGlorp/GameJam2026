@@ -1,3 +1,4 @@
+import math
 import pygame
 
 from player import Player
@@ -5,7 +6,6 @@ from settings import SCREEN_HEIGHT, SCREEN_WIDTH
 
 
 WALL_THICKNESS = 20
-LIGHT_RADIUS = 190
 TOY_COLORS = {
     "czerwony klocek": (235, 65, 65),
     "niebieski samochodzik": (65, 130, 245),
@@ -13,67 +13,29 @@ TOY_COLORS = {
     "zolty mis": (250, 220, 70),
     "fioletowa ksiazka": (175, 90, 220),
 }
-
 ROOMS = {
-    "kitchen": {
-        "name": "Kuchnia", "color": (130, 112, 78),
-        "bounds": pygame.Rect(40, 40, 720, 720),
-        "furniture": [
-            ("Szafka", pygame.Rect(80, 110, 230, 70)),
-            ("Lodowka", pygame.Rect(650, 110, 100, 130)),
-            ("Stol", pygame.Rect(320, 390, 180, 100)),
-            ("Mikrofalowka", pygame.Rect(470, 120, 105, 75)),
-        ],
-    },
-    "bathroom": {
-        "name": "Lazienka na dole", "color": (90, 125, 145),
-        "bounds": pygame.Rect(60, 40, 680, 720),
-        "furniture": [
-            ("Wanna", pygame.Rect(100, 110, 260, 100)),
-            ("Umywalka", pygame.Rect(540, 130, 120, 75)),
-            ("Toaleta", pygame.Rect(560, 440, 90, 110)),
-        ],
-    },
-    "living_room": {
-        "name": "Salon", "color": (85, 110, 82),
-        "bounds": pygame.Rect(30, 70, 740, 660),
-        "furniture": [("Sofa", pygame.Rect(80, 540, 300, 90)),
-                      ("Telewizor", pygame.Rect(600, 150, 130, 35)),
-                      ("Stolik", pygame.Rect(350, 390, 170, 90))],
-    },
-    "study": {
-        "name": "Biuro ojca", "color": (76, 96, 116),
-        "bounds": pygame.Rect(80, 40, 640, 720),
-        "furniture": [("Biurko", pygame.Rect(500, 140, 170, 90)),
-                      ("Komputer", pygame.Rect(535, 105, 100, 30)),
-                      ("Regal", pygame.Rect(100, 520, 220, 110))],
-    },
-    "brothers_room": {
-        "name": "Pokoj brata", "color": (85, 110, 82),
-        "bounds": pygame.Rect(30, 70, 740, 660),
-        "furniture": [("Lozko", pygame.Rect(80, 540, 300, 90)),
-                      ("Biurko", pygame.Rect(600, 150, 130, 70))],
-    },
-    "parents_room": {
-        "name": "Pokoj rodzicow", "color": (76, 96, 116),
-        "bounds": pygame.Rect(80, 40, 640, 720),
-        "furniture": [("Lozko", pygame.Rect(150, 150, 260, 170))],
-    },
-    "my_room": {
-        "name": "Moj pokoj", "color": (130, 112, 78),
-        "bounds": pygame.Rect(40, 40, 720, 720),
-        "furniture": [("Lozko", pygame.Rect(500, 110, 200, 150)),
-                      ("Biurko", pygame.Rect(100, 110, 200, 70)),
-                      ("Krzeslo", pygame.Rect(130, 215, 55, 55)),
-                      ("Regał", pygame.Rect(500, 360, 180, 70))],
-    },
-    "upstairs_bathroom": {
-        "name": "Lazienka na gorze", "color": (90, 125, 145),
-        "bounds": pygame.Rect(60, 40, 680, 720),
-        "furniture": [("Wanna", pygame.Rect(100, 110, 260, 100)),
-                      ("Umywalka", pygame.Rect(500, 120, 120, 65)),
-                      ("Toaleta", pygame.Rect(540, 260, 80, 95))],
-    },
+    "kitchen": {"name": "Kuchnia", "color": (130, 112, 78), "bounds": pygame.Rect(40, 40, 720, 720),
+                "furniture": [("Szafka", pygame.Rect(80, 110, 230, 70)), ("Lodowka", pygame.Rect(650, 110, 100, 130)),
+                              ("Stol", pygame.Rect(320, 390, 180, 100)), ("Mikrofalowka", pygame.Rect(470, 120, 105, 75))]},
+    "bathroom": {"name": "Lazienka na dole", "color": (90, 125, 145), "bounds": pygame.Rect(60, 40, 680, 720),
+                 "furniture": [("Wanna", pygame.Rect(100, 110, 260, 100)), ("Umywalka", pygame.Rect(540, 130, 120, 75)),
+                               ("Toaleta", pygame.Rect(560, 440, 90, 110))]},
+    "living_room": {"name": "Salon", "color": (85, 110, 82), "bounds": pygame.Rect(30, 70, 740, 660),
+                    "furniture": [("Sofa", pygame.Rect(80, 540, 300, 90)), ("Telewizor", pygame.Rect(600, 150, 130, 35)),
+                                  ("Stolik", pygame.Rect(350, 390, 170, 90))]},
+    "study": {"name": "Biuro ojca", "color": (76, 96, 116), "bounds": pygame.Rect(80, 40, 640, 720),
+              "furniture": [("Biurko", pygame.Rect(500, 140, 170, 90)), ("Komputer", pygame.Rect(535, 105, 100, 30)),
+                            ("Regal", pygame.Rect(100, 520, 220, 110))]},
+    "brothers_room": {"name": "Pokoj brata", "color": (85, 110, 82), "bounds": pygame.Rect(30, 70, 740, 660),
+                      "furniture": [("Lozko", pygame.Rect(80, 540, 300, 90)), ("Biurko", pygame.Rect(600, 150, 130, 70))]},
+    "parents_room": {"name": "Pokoj rodzicow", "color": (76, 96, 116), "bounds": pygame.Rect(80, 40, 640, 720),
+                     "furniture": [("Lozko", pygame.Rect(150, 150, 260, 170))]},
+    "my_room": {"name": "Moj pokoj", "color": (130, 112, 78), "bounds": pygame.Rect(40, 40, 720, 720),
+                "furniture": [("Lozko", pygame.Rect(500, 110, 200, 150)), ("Biurko", pygame.Rect(100, 110, 200, 70)),
+                              ("Krzeslo", pygame.Rect(130, 215, 55, 55)), ("Regal", pygame.Rect(500, 360, 180, 70))]},
+    "upstairs_bathroom": {"name": "Lazienka na gorze", "color": (90, 125, 145), "bounds": pygame.Rect(60, 40, 680, 720),
+                          "furniture": [("Wanna", pygame.Rect(100, 110, 260, 100)), ("Umywalka", pygame.Rect(500, 120, 120, 65)),
+                                        ("Toaleta", pygame.Rect(540, 260, 80, 95))]},
 }
 
 
@@ -86,6 +48,7 @@ class TopDown:
         self.small_font = pygame.font.Font(None, 23)
         self.dialogue_font = pygame.font.Font(None, 34)
         self.lights_on = {room_id: True for room_id in ROOMS}
+        self.facing = (0, -1)
         self.exit_door = pygame.Rect(0, 0, 100, WALL_THICKNESS)
         self.light_switch = pygame.Rect(0, 0, 28, 38)
         self.microwave_rect = pygame.Rect(470, 120, 105, 75)
@@ -101,12 +64,12 @@ class TopDown:
         self.toy_box = pygame.Rect(650, 560, 70, 60)
         self.office_inspect = pygame.Rect(500, 140, 170, 90)
         self.toilet_rect = pygame.Rect(560, 440, 90, 110)
-        self.toilet_button = pygame.Rect(SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT - 115, 300, 58)
-        self._position_room_objects()
+        self.key_rect = pygame.Rect(420, 590, 30, 14)
         self.toilet_phase = None
         self.toilet_phase_started = 0
+        self._position_room_objects()
 
-    def _say(self, text, duration=4000):
+    def _say(self, text, duration=4500):
         self.quest_state["dialogue"] = text
         self.quest_state["dialogue_until"] = pygame.time.get_ticks() + duration
 
@@ -122,19 +85,18 @@ class TopDown:
         self._position_room_objects()
         room = ROOMS[room_id]
         walkable = room["bounds"].inflate(-WALL_THICKNESS * 2, -WALL_THICKNESS * 2)
-        spawn_x = self.exit_door.centerx
-        spawn_y = self.exit_door.top - self.player.rect.height // 2 - 12
+        spawn_x, spawn_y = self.exit_door.centerx, self.exit_door.top - self.player.rect.height // 2 - 12
         offsets = [(0, 0)]
         for distance in (55, 90, 130, 175, 220):
             offsets.extend(((-distance, 0), (distance, 0), (0, -distance)))
-        for offset_x, offset_y in offsets:
+        for ox, oy in offsets:
             candidate = self.player.rect.copy()
-            candidate.center = (spawn_x + offset_x, spawn_y + offset_y)
-            if walkable.contains(candidate) and not any(
-                candidate.colliderect(obstacle) for _name, obstacle in room["furniture"]
-            ):
+            candidate.center = (spawn_x + ox, spawn_y + oy)
+            if walkable.contains(candidate) and not any(candidate.colliderect(r) for _, r in room["furniture"]):
                 self.player.rect = candidate
                 break
+        if room_id == "bathroom" and self.quest_state["meal_delivered"] and self.quest_state["toys_delivered"]:
+            self._say("Teraz muszę iść do toalety.", 6000)
 
     def _at_exit(self):
         return self.player.rect.colliderect(self.exit_door.inflate(20, 42).move(0, -12))
@@ -166,19 +128,33 @@ class TopDown:
         self.toilet_phase_started = pygame.time.get_ticks()
 
     def handle_event(self, event):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if (self.room_id == "bathroom" and not self.quest_state["has_key"]
+                    and self._near_rect(self.key_rect, 50) and self.key_rect.collidepoint(event.pos)):
+                self.quest_state["has_key"] = True
+                self._say("Znalazłem klucz przy toalecie.")
+                return None
+            if (self.room_id == "kitchen" and self._near_microwave()
+                    and self.microwave_rect.collidepoint(event.pos)
+                    and self.microwave_started_at is None and not self.quest_state["meal_cooked"]
+                    and not self.quest_state["meal_ready"]):
+                self.microwave_started_at = pygame.time.get_ticks()
+                self._say("Mikrofalówka działa. Poczekam 10 sekund.")
+
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_f:
                 self.quest_state["flashlight_on"] = not self.quest_state["flashlight_on"]
                 return None
-
             if event.key == pygame.K_e:
+                if self._can_use_toilet():
+                    self._start_toilet_fade()
+                    return None
                 if self._near_light_switch():
                     if self.quest_state["lights_out"]:
                         self._say("Nie ma prądu. Świateł nie da się już włączyć.")
                     else:
                         self.lights_on[self.room_id] = not self.lights_on[self.room_id]
                     return None
-
                 if self.room_id == "kitchen" and self._near_microwave():
                     if self.quest_state["meal_cooked"] and not self.quest_state["meal_ready"]:
                         self.quest_state["meal_cooked"] = False
@@ -188,43 +164,33 @@ class TopDown:
                         self.microwave_started_at = pygame.time.get_ticks()
                         self._say("Mikrofalówka działa. Poczekam 10 sekund.")
                     return None
-
                 if self.room_id == "my_room":
-                    # Collect only the toy the player is actually close to.
-                    for toy_name, toy_rect in self.toys.items():
-                        if (toy_name not in self.quest_state["toys_collected"]
-                                and self._near_rect(toy_rect, 30)):
-                            self.quest_state["toys_collected"].add(toy_name)
-                            if len(self.quest_state["toys_collected"]) == len(self.toys):
-                                self._say("Zebrałem zabawki. Włóż je do pudełka.")
+                    for name, rect in self.toys.items():
+                        if name not in self.quest_state["toys_collected"] and self._near_rect(rect, 30):
+                            self.quest_state["toys_collected"].add(name)
+                            count = len(self.quest_state["toys_collected"])
+                            if count == len(self.toys):
+                                if self.quest_state["meal_delivered"]:
+                                    self._say("Zabawki posprzątane. Teraz muszę iść do toalety.", 6000)
+                                else:
+                                    self._say("Zabawki posprzątane. Została jeszcze kolacja.")
                             else:
-                                self._say(f"Podniosłem zabawkę ({len(self.quest_state['toys_collected'])}/5).")
+                                self._say(f"Podniosłem zabawkę ({count}/5).")
                             return None
-
                     if (len(self.quest_state["toys_collected"]) == len(self.toys)
-                            and self._near_rect(self.toy_box, 45)):
+                            and not self.quest_state["toys_delivered"] and self._near_rect(self.toy_box, 45)):
                         self.quest_state["toys_delivered"] = True
-                        self._say("Zabawki odłożone. Teraz muszę iść do toalety.", 6000)
+                        if self.quest_state["meal_delivered"]:
+                            self._say("Zabawki odłożone. Teraz muszę iść do toalety.", 6000)
+                        else:
+                            self._say("Zabawki odłożone. Została jeszcze kolacja.")
                         return None
-
                 if self.room_id == "study" and self._near_rect(self.office_inspect, 45):
                     self.quest_state["office_seen"] = True
                     self._say("Sprawdziłem biuro ojca.")
                     return None
-
-                # Always allow leaving, including after picking up toys.
                 if self._at_exit():
                     return "side", self.room_id
-
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if (self.room_id == "kitchen" and self._near_microwave()
-                    and self.microwave_rect.collidepoint(event.pos)
-                    and self.microwave_started_at is None and not self.quest_state["meal_cooked"]
-                    and not self.quest_state["meal_ready"]):
-                self.microwave_started_at = pygame.time.get_ticks()
-                self._say("Mikrofalówka działa. Poczekam 10 sekund.")
-            elif self._can_use_toilet() and self.toilet_button.collidepoint(event.pos):
-                self._start_toilet_fade()
         return None
 
     def _move_axis(self, amount, axis, bounds, furniture):
@@ -236,7 +202,7 @@ class TopDown:
             else:
                 self.player.rect.y += direction
             self.player.rect.clamp_ip(bounds)
-            if any(self.player.rect.colliderect(obstacle) for _name, obstacle in furniture):
+            if any(self.player.rect.colliderect(obstacle) for _, obstacle in furniture):
                 self.player.rect.topleft = previous
                 break
 
@@ -260,6 +226,10 @@ class TopDown:
         keys = pygame.key.get_pressed()
         dx = int(keys[pygame.K_d] or keys[pygame.K_RIGHT]) - int(keys[pygame.K_a] or keys[pygame.K_LEFT])
         dy = int(keys[pygame.K_s] or keys[pygame.K_DOWN]) - int(keys[pygame.K_w] or keys[pygame.K_UP])
+        if dx or dy:
+            self.facing = (dx, dy)
+            length = math.hypot(dx, dy)
+            self.facing = (dx / length, dy / length)
         room = ROOMS[self.room_id]
         walkable = room["bounds"].inflate(-WALL_THICKNESS * 2, -WALL_THICKNESS * 2)
         self._move_axis(dx * self.player.speed, "x", walkable, room["furniture"])
@@ -268,42 +238,46 @@ class TopDown:
         if self.microwave_started_at is not None and self._timer_remaining() == 0:
             self.microwave_started_at = None
             self.quest_state["meal_cooked"] = True
-            self._say("Jedzenie jest gotowe. Podejdź do mikrofalówki i naciśnij E, żeby wziąć talerz.", 6000)
+            self._say("Jedzenie gotowe. Podejdź do mikrofalówki i naciśnij E, żeby wyjąć talerz.", 6000)
 
     def _draw_darkness(self, screen):
-        mask = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
-        mask.fill((16, 16, 20))
+        darkness = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
+        darkness.fill((16, 16, 20))
         center = self.player.rect.center
-        radius = 260 if self.quest_state["flashlight_on"] else 45
-        for current_radius in range(radius, 0, -4):
-            brightness = 35 + int(220 * (1 - current_radius / radius))
-            pygame.draw.circle(mask, (brightness, brightness, brightness), center, current_radius)
-        screen.blit(mask, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+        if self.quest_state["flashlight_on"]:
+            angle = math.atan2(self.facing[1], self.facing[0])
+            half_angle = math.radians(30)
+            for radius in range(260, 20, -12):
+                brightness = max(45, 255 - int(radius * 0.72))
+                left = (center[0] + math.cos(angle - half_angle) * radius,
+                        center[1] + math.sin(angle - half_angle) * radius)
+                right = (center[0] + math.cos(angle + half_angle) * radius,
+                         center[1] + math.sin(angle + half_angle) * radius)
+                pygame.draw.polygon(darkness, (brightness, brightness, brightness), (center, left, right))
+        else:
+            pygame.draw.circle(darkness, (65, 65, 70), center, 35)
+        screen.blit(darkness, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
 
     def _draw_tasks(self, screen):
-        tasks = [
-            ("Podaj kolacje bratu", self.quest_state["meal_delivered"]),
-            ("Zbierz zabawki do pudelka", self.quest_state["toys_delivered"]),
-            ("Sprawdz biuro ojca", self.quest_state["office_seen"]),
-        ]
+        tasks = [("Podaj kolacje bratu", self.quest_state["meal_delivered"]),
+                 ("Zbierz zabawki do pudelka", self.quest_state["toys_delivered"]),
+                 ("Sprawdz biuro ojca", self.quest_state["office_seen"])]
         if self.quest_state["meal_delivered"] and self.quest_state["toys_delivered"]:
             tasks.append(("Idz do lazienki na dole", self.quest_state["bathroom_done"]))
-        y = 105
-        for text, done in tasks:
-            rendered = self.small_font.render(f"{'[x]' if done else '[ ]'} {text}", True,
-                                              (150, 240, 150) if done else (255, 255, 255))
-            screen.blit(rendered, (SCREEN_WIDTH - rendered.get_width() - 12, y))
-            y += 23
+        for index, (text, done) in enumerate(tasks):
+            label = self.small_font.render(f"{'[x]' if done else '[ ]'} {text}", True,
+                                           (150, 240, 150) if done else (255, 255, 255))
+            screen.blit(label, (SCREEN_WIDTH - label.get_width() - 12, 105 + index * 23))
 
     def _draw_dialogue(self, screen):
         text = self.quest_state["dialogue"]
         if not text or pygame.time.get_ticks() > self.quest_state["dialogue_until"]:
             return
-        box = pygame.Rect(24, SCREEN_HEIGHT - 140, SCREEN_WIDTH - 48, 112)
+        box = pygame.Rect(24, SCREEN_HEIGHT - 145, SCREEN_WIDTH - 48, 120)
         pygame.draw.rect(screen, (0, 0, 0), box, border_radius=8)
         pygame.draw.rect(screen, (220, 220, 220), box, 2, border_radius=8)
-        words, lines, line = text.split(), [], ""
-        for word in words:
+        lines, line = [], ""
+        for word in text.split():
             candidate = f"{line} {word}".strip()
             if self.dialogue_font.size(candidate)[0] > box.width - 36:
                 lines.append(line)
@@ -314,7 +288,7 @@ class TopDown:
             lines.append(line)
         for index, line in enumerate(lines[:2]):
             screen.blit(self.dialogue_font.render(line, True, (255, 255, 255)),
-                        (box.x + 18, box.y + 20 + index * 38))
+                        (box.x + 18, box.y + 24 + index * 38))
 
     def _draw_fade(self, screen):
         if not self.toilet_phase:
@@ -344,8 +318,16 @@ class TopDown:
             color = (130, 135, 140) if name == "Mikrofalowka" else (75, 55, 35)
             pygame.draw.rect(screen, color, rect)
             pygame.draw.rect(screen, (220, 190, 130), rect, 3)
-            screen.blit(self.small_font.render(name, True, (255, 255, 255)),
-                        self.small_font.render(name, True, (255, 255, 255)).get_rect(center=rect.center))
+            label = self.small_font.render(name, True, (255, 255, 255))
+            screen.blit(label, label.get_rect(center=rect.center))
+
+        if self.room_id == "bathroom" and not self.quest_state["has_key"]:
+            pygame.draw.circle(screen, (255, 215, 0), self.key_rect.center, 10, 4)
+            pygame.draw.line(screen, (255, 215, 0), (self.key_rect.centerx + 8, self.key_rect.centery),
+                             (self.key_rect.right + 12, self.key_rect.centery), 4)
+            if self._near_rect(self.key_rect, 50):
+                screen.blit(self.small_font.render("Kliknij, aby podniesc klucz", True, (255, 230, 80)),
+                            (self.key_rect.left - 70, self.key_rect.top - 25))
 
         if self.room_id == "my_room":
             for name, rect in self.toys.items():
@@ -366,8 +348,7 @@ class TopDown:
                 timer = self.small_font.render(f"{(remaining + 999) // 1000}s", True, (255, 255, 100))
                 screen.blit(timer, (self.microwave_rect.centerx - 12, self.microwave_rect.top - 22))
             elif self.quest_state["meal_cooked"]:
-                screen.blit(self.small_font.render("Gotowe - E, aby wyjac talerz", True,
-                                                   (255, 235, 130)),
+                screen.blit(self.small_font.render("Gotowe - E, aby wyjac talerz", True, (255, 235, 130)),
                             (self.microwave_rect.left - 55, self.microwave_rect.top - 24))
 
         if self.room_id == "study":
@@ -376,21 +357,24 @@ class TopDown:
         switch_color = (245, 220, 100) if self.lights_on[self.room_id] else (100, 65, 50)
         pygame.draw.rect(screen, switch_color, self.light_switch, border_radius=4)
         self.player.draw(screen)
-
         if not self.lights_on[self.room_id] or self.quest_state["lights_out"]:
             self._draw_darkness(screen)
 
         screen.blit(self.font.render(room["name"], True, (255, 255, 255)), (35, 32))
         self._draw_tasks(screen)
+        if self.quest_state["has_key"]:
+            screen.blit(self.small_font.render("KLUCZ", True, (255, 220, 50)), (SCREEN_WIDTH - 90, 20))
         if self.quest_state["meal_ready"]:
             screen.blit(self.small_font.render("TALERZ W EKWIPUNKU", True, (255, 235, 130)),
-                        (SCREEN_WIDTH - 190, 20))
+                        (SCREEN_WIDTH - 190, 44))
         if self.quest_state["flashlight_on"]:
             screen.blit(self.small_font.render("LATARKA: ON (F)", True, (255, 230, 90)),
-                        (SCREEN_WIDTH - 155, 48))
+                        (SCREEN_WIDTH - 155, 68))
 
-        if self._near_light_switch():
-            prompt = "Brak pradu - swiatla nie dzialaja" if self.quest_state["lights_out"] else "E: wlacz/wylacz swiatlo"
+        if self._can_use_toilet():
+            prompt = "Nacisnij E, aby skorzystac z toalety"
+        elif self._near_light_switch():
+            prompt = "Brak pradu" if self.quest_state["lights_out"] else "E: wlacz/wylacz swiatlo"
         elif self.room_id == "kitchen" and self._near_microwave():
             if self.quest_state["meal_ready"]:
                 prompt = "Talerz zabrany - zanies go pod drzwi brata"
@@ -404,28 +388,17 @@ class TopDown:
             count = len(self.quest_state["toys_collected"])
             if count == len(self.toys) and not self.quest_state["toys_delivered"] and self._near_rect(self.toy_box, 45):
                 prompt = "E: odloz zabawki do pudelka"
-            elif count < len(self.toys) and any(
-                name not in self.quest_state["toys_collected"] and self._near_rect(rect, 30)
-                for name, rect in self.toys.items()
-            ):
+            elif count < len(self.toys) and any(name not in self.quest_state["toys_collected"] and self._near_rect(rect, 30)
+                                                 for name, rect in self.toys.items()):
                 prompt = "E: podnies zabawke"
             else:
                 prompt = "Zbierz 5 zabawek i odloz je do pudelka"
         elif self.room_id == "study" and self._near_rect(self.office_inspect, 45):
             prompt = "E: sprawdz biuro ojca"
-        elif self._can_use_toilet():
-            prompt = "Kliknij przycisk na dole, aby skorzystac z toalety"
         elif self._at_exit():
             prompt = "E: wroc do korytarza"
         else:
             prompt = "F: latarka | E: interakcja"
         screen.blit(self.small_font.render(prompt, True, (255, 255, 255)), (35, SCREEN_HEIGHT - 30))
-
-        if self._can_use_toilet():
-            pygame.draw.rect(screen, (30, 30, 30), self.toilet_button, border_radius=8)
-            pygame.draw.rect(screen, (230, 230, 230), self.toilet_button, 2, border_radius=8)
-            button_text = self.font.render("Skorzystaj z toalety", True, (255, 255, 255))
-            screen.blit(button_text, button_text.get_rect(center=self.toilet_button.center))
-
         self._draw_dialogue(screen)
         self._draw_fade(screen)

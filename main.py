@@ -17,7 +17,7 @@ class Game:
 
         self.quest_state = {
             "meal_cooked": False,
-            "meal_ready": False,  # Plate is in the player's inventory.
+            "meal_ready": False,
             "meal_delivered": False,
             "toys_collected": set(),
             "toys_delivered": False,
@@ -25,6 +25,7 @@ class Game:
             "bathroom_done": False,
             "flashlight_on": False,
             "lights_out": False,
+            "has_key": False,
             "dialogue": "",
             "dialogue_until": 0,
         }
