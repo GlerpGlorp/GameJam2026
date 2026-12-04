@@ -45,6 +45,54 @@ ROOMS = {
             ("Regal", pygame.Rect(100, 520, 220, 110)),
         ],
     },
+    "brothers_room": {
+        **{
+            "color": (85, 110, 82),
+            "bounds": pygame.Rect(30, 70, 740, 660),
+            "furniture": [
+                ("Sofa", pygame.Rect(80, 540, 300, 90)),
+                ("Telewizor", pygame.Rect(600, 150, 130, 35)),
+                ("Stolik", pygame.Rect(350, 390, 170, 90)),
+            ],
+        },
+        "name": "Pokój brata",
+    },
+    "parents_room": {
+        **{
+            "color": (76, 96, 116),
+            "bounds": pygame.Rect(80, 40, 640, 720),
+            "furniture": [
+                ("Biurko", pygame.Rect(500, 140, 170, 90)),
+                ("Komputer", pygame.Rect(535, 105, 100, 30)),
+                ("Regal", pygame.Rect(100, 520, 220, 110)),
+            ],
+        },
+        "name": "Pokój rodziców",
+    },
+    "my_room": {
+        **{
+            "color": (130, 112, 78),
+            "bounds": pygame.Rect(40, 40, 720, 720),
+            "furniture": [
+                ("Szafka", pygame.Rect(80, 110, 230, 70)),
+                ("Lodowka", pygame.Rect(650, 110, 100, 130)),
+                ("Stol", pygame.Rect(320, 390, 180, 100)),
+            ],
+        },
+        "name": "Mój pokój",
+    },
+    "upstairs_bathroom": {
+        **{
+            "color": (90, 125, 145),
+            "bounds": pygame.Rect(60, 40, 680, 720),
+            "furniture": [
+                ("Wanna", pygame.Rect(100, 110, 260, 100)),
+                ("Umywalka", pygame.Rect(540, 130, 120, 75)),
+                ("Toaleta", pygame.Rect(560, 440, 90, 110)),
+            ],
+        },
+        "name": "Łazienka",
+    },
 }
 
 WALL_THICKNESS = 20

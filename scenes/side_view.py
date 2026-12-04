@@ -8,11 +8,16 @@ WORLD_WIDTH = 2500
 FLOOR_Y = 710
 CORRIDOR_TOP = 160
 ROOM_ORDER = ("living_room", "bathroom", "kitchen", "study")
+FLOOR_TWO_ROOM_ORDER = ("brothers_room", "parents_room", "my_room", "upstairs_bathroom")
 ROOM_LABELS = {
     "living_room": "SALON",
     "bathroom": "LAZIENKA",
     "kitchen": "KUCHNIA",
     "study": "GABINET",
+    "brothers_room": "POKÓJ BRATA",
+    "parents_room": "POKÓJ RODZICÓW",
+    "my_room": "MÓJ POKÓJ",
+    "upstairs_bathroom": "ŁAZIENKA",
 }
 DOOR_CENTERS = (520, 1030, 1540, 2050)
 LIGHT_RADIUS = 190
@@ -40,17 +45,26 @@ class SideView:
         }
 
     def enter_room(self, room_id):
-        if room_id in self.doors:
-            self.player.rect.centerx = self.doors[room_id].centerx
+        if room_id in FLOOR_TWO_ROOM_ORDER:
+            room_index = FLOOR_TWO_ROOM_ORDER.index(room_id)
+            door_id = ROOM_ORDER[room_index]
+        elif room_id in ROOM_ORDER:
+            door_id = room_id
+        else:
+            door_id = None
+
+        if door_id in self.doors:
+            self.player.rect.centerx = self.doors[door_id].centerx
             self.player.rect.bottom = FLOOR_Y
         elif room_id == "corridor":
             self.player.rect.center = (SCREEN_WIDTH // 2, FLOOR_Y - self.player.rect.height // 2)
         self._update_camera()
 
     def _nearby_door(self):
-        for room_id, door in self.doors.items():
+        room_order = ROOM_ORDER if self.floor_number == 1 else FLOOR_TWO_ROOM_ORDER
+        for index, door in enumerate(self.doors.values()):
             if self.player.rect.colliderect(door.inflate(24, 0)):
-                return room_id
+                return room_order[index]
         return None
 
     def _nearby_stairs(self):
@@ -86,7 +100,7 @@ class SideView:
 
             room_id = self._nearby_door()
             if room_id:
-                if room_id == "study" and not self.study_unlocked:
+                if self.floor_number == 1 and room_id == "study" and not self.study_unlocked:
                     if not self.has_key:
                         return None
                     self.study_unlocked = True
@@ -165,13 +179,15 @@ class SideView:
         switch_color = (245, 220, 100) if self.corridor_light_on else (100, 65, 50)
         pygame.draw.rect(screen, switch_color, switch_screen, border_radius=4)
 
-        for room_id, door in self.doors.items():
+        room_order = ROOM_ORDER if self.floor_number == 1 else FLOOR_TWO_ROOM_ORDER
+        for index, door in enumerate(self.doors.values()):
+            room_id = room_order[index]
             screen_door = self._screen_rect(door)
             pygame.draw.rect(screen, (139, 69, 19), screen_door)
             pygame.draw.rect(screen, (220, 180, 120), screen_door, 4)
             label = self.font.render(ROOM_LABELS[room_id], True, (255, 255, 255))
             screen.blit(label, label.get_rect(center=(screen_door.centerx, screen_door.top - 24)))
-            if room_id == "study" and not self.study_unlocked:
+            if self.floor_number == 1 and room_id == "study" and not self.study_unlocked:
                 lock_text = self.small_font.render("KLODKA", True, (255, 220, 80))
                 screen.blit(lock_text, lock_text.get_rect(center=(screen_door.centerx, screen_door.centery)))
 
@@ -192,7 +208,7 @@ class SideView:
             prompt_text = "Nacisnij E, aby zmienic pietro"
         else:
             room_id = self._nearby_door()
-            if room_id == "study" and not self.study_unlocked:
+            if self.floor_number == 1 and room_id == "study" and not self.study_unlocked:
                 prompt_text = "Zamkniete - znajdz klucz obok schodow" if not self.has_key else "Nacisnij E, aby odblokowac; potem E, aby wejsc"
             elif room_id:
                 prompt_text = f"Nacisnij E, aby wejsc: {ROOM_LABELS[room_id]}"
