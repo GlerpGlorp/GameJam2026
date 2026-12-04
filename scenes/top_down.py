@@ -6,105 +6,69 @@ from settings import SCREEN_HEIGHT, SCREEN_WIDTH
 
 ROOM_RECT = pygame.Rect(20, 20, SCREEN_WIDTH - 40, SCREEN_HEIGHT - 40)
 ROOM_BOUNDS = ROOM_RECT.inflate(-20, -20)
-DOOR_SIZE = 70
-DOOR_THICKNESS = 20
-DOOR_COLOR = (139, 69, 19)
 
 
-def make_door(direction, destination):
-    """Create a door and the position where the player arrives in the next room."""
-    center = SCREEN_WIDTH // 2
-
-    if direction == "north":
-        return pygame.Rect(center - DOOR_SIZE // 2, 20, DOOR_SIZE, DOOR_THICKNESS), destination, (center, 65)
-    if direction == "south":
-        return pygame.Rect(center - DOOR_SIZE // 2, SCREEN_HEIGHT - 40, DOOR_SIZE, DOOR_THICKNESS), destination, (center, SCREEN_HEIGHT - 65)
-    if direction == "east":
-        return pygame.Rect(SCREEN_WIDTH - 40, center - DOOR_SIZE // 2, DOOR_THICKNESS, DOOR_SIZE), destination, (SCREEN_WIDTH - 65, center)
-    if direction == "west":
-        return pygame.Rect(20, center - DOOR_SIZE // 2, DOOR_THICKNESS, DOOR_SIZE), destination, (65, center)
-    raise ValueError(f"Unknown door direction: {direction}")
-
-
-# Each room lists the doors it has and which room each one leads to.
 ROOMS = {
-    "hall": {
-        "name": "Hall",
-        "color": (105, 91, 77),
-        "doors": {
-            "north": "bedroom",
-            "east": "living_room",
-            "south": "kitchen",
-            "west": "study",
-        },
+    "kitchen": {
+        "name": "Kuchnia",
+        "color": (130, 112, 78),
+        "bounds": pygame.Rect(40, 40, 720, 720),
+        "furniture": [
+            ("Szafka", pygame.Rect(80, 80, 230, 70)),
+            ("Lodowka", pygame.Rect(650, 80, 100, 130)),
+            ("Stol", pygame.Rect(320, 390, 180, 100)),
+        ],
     },
     "bedroom": {
-        "name": "Bedroom",
+        "name": "Sypialnia",
         "color": (105, 82, 105),
-        "doors": {"south": "hall"},
+        "bounds": pygame.Rect(60, 40, 680, 720),
+        "furniture": [
+            ("Lozko", pygame.Rect(100, 180, 260, 180)),
+            ("Szafa", pygame.Rect(570, 80, 110, 220)),
+            ("Stolik", pygame.Rect(570, 430, 110, 70)),
+        ],
     },
     "living_room": {
-        "name": "Living room",
+        "name": "Salon",
         "color": (85, 110, 82),
-        "doors": {"west": "hall", "south": "kitchen"},
-    },
-    "kitchen": {
-        "name": "Kitchen",
-        "color": (130, 112, 78),
-        "doors": {"north": "hall", "east": "living_room"},
+        "bounds": pygame.Rect(30, 70, 740, 660),
+        "furniture": [
+            ("Sofa", pygame.Rect(80, 540, 300, 90)),
+            ("Telewizor", pygame.Rect(600, 120, 130, 35)),
+            ("Stolik kawowy", pygame.Rect(350, 390, 170, 90)),
+        ],
     },
     "study": {
-        "name": "Study",
+        "name": "Gabinet",
         "color": (76, 96, 116),
-        "doors": {"east": "hall"},
+        "bounds": pygame.Rect(80, 40, 640, 720),
+        "furniture": [
+            ("Biurko", pygame.Rect(500, 100, 170, 90)),
+            ("Komputer", pygame.Rect(560, 75, 100, 30)),
+            ("Regał", pygame.Rect(100, 520, 220, 110)),
+        ],
     },
-}
-
-SPAWN_FOR_ENTRY = {
-    "north": (SCREEN_WIDTH // 2, 65),
-    "south": (SCREEN_WIDTH // 2, SCREEN_HEIGHT - 65),
-    "east": (SCREEN_WIDTH - 65, SCREEN_HEIGHT // 2),
-    "west": (65, SCREEN_HEIGHT // 2),
-}
-OPPOSITE_DIRECTION = {
-    "north": "south",
-    "south": "north",
-    "east": "west",
-    "west": "east",
 }
 
 
 class TopDown:
     def __init__(self):
-        self.room_id = "hall"
+        self.room_id = "kitchen"
         self.player = Player(380, 380, width=40, height=40)
         self.font = pygame.font.Font(None, 36)
         self.small_font = pygame.font.Font(None, 28)
-        self.doorways = {}
-        self._build_doors()
 
-    def _build_doors(self):
-        self.doorways = {}
-        for direction, destination in ROOMS[self.room_id]["doors"].items():
-            rect, _, _ = make_door(direction, destination)
-            self.doorways[direction] = (rect, destination)
-
-    def _nearby_door(self):
-        # The small margin lets the player interact while standing right at the doorway.
-        for direction, (rect, destination) in self.doorways.items():
-            if self.player.rect.colliderect(rect.inflate(18, 18)):
-                return direction, destination
-        return None
+    def enter_room(self, room_id):
+        if room_id in ROOMS:
+            self.room_id = room_id
+            room = ROOMS[room_id]
+            self.player.rect.center = room["bounds"].center
 
     def handle_event(self, event):
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_e:
-            nearby_door = self._nearby_door()
-            if nearby_door:
-                direction, destination = nearby_door
-                entry_direction = OPPOSITE_DIRECTION[direction]
-                self.room_id = destination
-                self.player.rect.center = SPAWN_FOR_ENTRY[entry_direction]
-                self._build_doors()
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                return "side"
         return None
 
     def update(self):
@@ -115,29 +79,55 @@ class TopDown:
         dy = int(keys[pygame.K_s] or keys[pygame.K_DOWN]) - int(
             keys[pygame.K_w] or keys[pygame.K_UP]
         )
-        self.player.move(dx, dy, ROOM_BOUNDS)
+
+        room = ROOMS[self.room_id]
+        self.player.move(dx, dy, room["bounds"])
+
+        for _name, furniture_rect in room["furniture"]:
+            if self.player.rect.colliderect(furniture_rect):
+                self.player.rect.clamp_ip(room["bounds"])
+                if dx:
+                    if dx > 0:
+                        self.player.rect.right = min(
+                            self.player.rect.right,
+                            furniture_rect.left,
+                        )
+                    else:
+                        self.player.rect.left = max(
+                            self.player.rect.left,
+                            furniture_rect.right,
+                        )
+                if dy:
+                    if dy > 0:
+                        self.player.rect.bottom = min(
+                            self.player.rect.bottom,
+                            furniture_rect.top,
+                        )
+                    else:
+                        self.player.rect.top = max(
+                            self.player.rect.top,
+                            furniture_rect.bottom,
+                        )
 
     def draw(self, screen):
         room = ROOMS[self.room_id]
-        screen.fill((25, 25, 25))
-        pygame.draw.rect(screen, room["color"], ROOM_RECT)
-        pygame.draw.rect(screen, (190, 185, 170), ROOM_RECT, 20)
 
-        for rect, _destination in self.doorways.values():
-            pygame.draw.rect(screen, DOOR_COLOR, rect)
+        screen.fill((25, 25, 25))
+        pygame.draw.rect(screen, room["color"], room["bounds"])
+        pygame.draw.rect(screen, (190, 185, 170), room["bounds"], 20)
+
+        for name, furniture_rect in room["furniture"]:
+            pygame.draw.rect(screen, (75, 55, 35), furniture_rect)
+            pygame.draw.rect(screen, (220, 190, 130), furniture_rect, 3)
+
+            label = self.small_font.render(name, True, (255, 255, 255))
+            label_rect = label.get_rect(center=furniture_rect.center)
+            screen.blit(label, label_rect)
 
         self.player.draw(screen)
 
         title = self.font.render(room["name"], True, (255, 255, 255))
         screen.blit(title, (35, 32))
 
-        nearby_door = self._nearby_door()
-        if nearby_door:
-            direction, destination = nearby_door
-            destination_name = ROOMS[destination]["name"]
-            prompt_text = f"Nacisnij E, aby wejsc: {destination_name}"
-        else:
-            prompt_text = "Podejdz do brazowych drzwi i nacisnij E"
-
-        prompt = self.small_font.render(prompt_text, True, (255, 255, 255))
-        screen.blit(prompt, (35, SCREEN_HEIGHT - 45))
+        hint = self.small_font.render("ESC - powrot do korytarza", True, (255, 255, 255))
+        screen.blit(hint, (35, SCREEN_HEIGHT - 45))
