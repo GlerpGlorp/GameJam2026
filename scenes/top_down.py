@@ -39,8 +39,9 @@ ROOMS = {
         "bounds": pygame.Rect(30, 70, 740, 660),
         "furniture": [
             ("Sofa", pygame.Rect(80, 540, 300, 90)),
-            ("Telewizor", pygame.Rect(600, 150, 130, 35)),
-            ("Stolik", pygame.Rect(350, 390, 170, 90)),
+            # Draw the table before the TV so the TV can sit on its back edge.
+            ("Stolik", pygame.Rect(580, 250, 170, 58)),
+            ("Telewizor", pygame.Rect(610, 145, 110, 110)),
         ],
     },
     "study": {
@@ -78,19 +79,35 @@ ROOMS = {
 }
 
 
-def _make_tv_texture(size):
-    """Create a small pixel-art TV texture for the living-room prop."""
-    texture = pygame.Surface((32, 24), pygame.SRCALPHA)
-    pygame.draw.rect(texture, (31, 31, 37), (1, 1, 30, 19))
-    pygame.draw.rect(texture, (112, 111, 117), (3, 3, 26, 15))
-    pygame.draw.rect(texture, (33, 38, 48), (5, 5, 22, 11))
-    # A simple colorful scene on the screen, rendered in crisp pixel blocks.
-    pygame.draw.rect(texture, (76, 112, 147), (6, 6, 20, 5))
-    pygame.draw.rect(texture, (78, 132, 81), (6, 11, 20, 4))
-    pygame.draw.rect(texture, (207, 183, 111), (17, 7, 4, 4))
-    pygame.draw.rect(texture, (44, 49, 58), (14, 20, 4, 2))
-    pygame.draw.rect(texture, (35, 36, 42), (10, 22, 12, 2))
-    return pygame.transform.scale(texture, size)
+def _draw_tv(screen, rect):
+    """Draw a normally proportioned TV from simple shapes, with no image asset."""
+    pygame.draw.rect(screen, (28, 29, 34), rect, border_radius=8)
+    pygame.draw.rect(screen, (115, 115, 120), rect, 3, border_radius=8)
+
+    screen_rect = pygame.Rect(rect.x + 9, rect.y + 8, rect.width - 18, 68)
+    pygame.draw.rect(screen, (17, 21, 28), screen_rect, border_radius=4)
+    pygame.draw.rect(screen, (78, 111, 139), screen_rect.inflate(-6, -6), border_radius=3)
+    pygame.draw.rect(screen, (89, 132, 82),
+                     (screen_rect.x + 3, screen_rect.centery, screen_rect.width - 6,
+                      screen_rect.height // 2 - 3))
+    pygame.draw.circle(screen, (224, 193, 113),
+                       (screen_rect.right - 17, screen_rect.y + 16), 5)
+
+    # Short feet touch the tabletop, making the TV visibly stand on the table.
+    pygame.draw.rect(screen, (40, 40, 45),
+                     (rect.x + 23, rect.bottom - 25, rect.width - 46, 14))
+    pygame.draw.rect(screen, (190, 45, 40),
+                     (rect.right - 12, rect.bottom - 20, 4, 4))
+
+
+def _draw_brown_table(screen, rect):
+    """Draw a simple brown half-rectangle tabletop with a shaded front edge."""
+    top = pygame.Rect(rect.x, rect.y, rect.width, rect.height - 17)
+    front = pygame.Rect(rect.x, top.bottom - 2, rect.width, 19)
+    pygame.draw.rect(screen, (139, 84, 45), front)
+    pygame.draw.rect(screen, (174, 112, 63), top)
+    pygame.draw.line(screen, (207, 151, 92), top.topleft, top.topright, 3)
+    pygame.draw.line(screen, (112, 64, 37), front.bottomleft, front.bottomright, 2)
 
 
 class TopDown:
@@ -275,15 +292,24 @@ class TopDown:
 
         for name, furniture_rect in room["furniture"]:
             if name == "Telewizor":
-                screen.blit(_make_tv_texture(furniture_rect.size), furniture_rect)
+                _draw_tv(screen, furniture_rect)
+            elif name == "Stolik" and self.room_id == "living_room":
+                _draw_brown_table(screen, furniture_rect)
             else:
                 color = (75, 55, 35)
                 if name == "Mikrofalowka":
                     color = (130, 135, 140)
                 pygame.draw.rect(screen, color, furniture_rect)
                 pygame.draw.rect(screen, (220, 190, 130), furniture_rect, 3)
+
             label = self.small_font.render(name, True, (255, 255, 255))
-            screen.blit(label, label.get_rect(center=furniture_rect.center))
+            if name == "Telewizor":
+                label_rect = label.get_rect(midtop=(furniture_rect.centerx, furniture_rect.bottom + 2))
+            elif name == "Stolik" and self.room_id == "living_room":
+                label_rect = label.get_rect(midtop=(furniture_rect.centerx, furniture_rect.bottom + 2))
+            else:
+                label_rect = label.get_rect(center=furniture_rect.center)
+            screen.blit(label, label_rect)
 
         if self.room_id == "kitchen":
             remaining = self._timer_remaining()
@@ -346,7 +372,7 @@ class TopDown:
             elif self.microwave_started_at is not None:
                 prompt_text = "Mikrofalowka pracuje - poczekaj 10 sekund"
             else:
-                prompt_text = "Kliknij mikrofalowke lub E, aby wlaczyc timer"
+                prompt_text = "Kliknij mikrofalke lub E, aby wlaczyc timer"
         elif self.room_id == "my_room":
             if len(self.quest_state["toys_collected"]) == len(self.toys) and self._near_rect(self.toy_box, 35):
                 prompt_text = "E: wloz zabawki do pudelka"
