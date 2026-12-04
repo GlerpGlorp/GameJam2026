@@ -3,6 +3,7 @@ import pygame
 from scenes.side_view import SideView
 from scenes.top_down import TopDown
 from settings import FPS, SCREEN_HEIGHT, SCREEN_WIDTH
+from visual_enhancements import apply_visual_enhancements
 
 
 class Game:
@@ -29,10 +30,10 @@ class Game:
             "dialogue": "",
             "dialogue_until": 0,
         }
-        self.scenes = {
-            "side": SideView(self.quest_state),
-            "top": TopDown(self.quest_state),
-        }
+        side = SideView(self.quest_state)
+        top = TopDown(self.quest_state)
+        apply_visual_enhancements(side, top)
+        self.scenes = {"side": side, "top": top}
         self.current_scene_name = "side"
         self.current_scene = self.scenes[self.current_scene_name]
 
