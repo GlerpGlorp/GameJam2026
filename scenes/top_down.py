@@ -1,5 +1,3 @@
-import os
-
 import pygame
 
 from player import Player
@@ -14,25 +12,6 @@ TOY_COLORS = {
     "zielona pilka": (70, 210, 100),
     "zolty miś": (250, 220, 70),
     "fioletowa ksiazka": (175, 90, 220),
-}
-
-# Crop positions are measured against the supplied 417x384 sprite-sheet preview.
-# They are scaled to the actual PNG dimensions when loaded.
-FURNITURE_SPRITES = {
-    "Szafka": (169, 266, 39, 34),
-    "Lodowka": (328, 203, 24, 49),
-    "Stol": (7, 82, 42, 24),
-    "Mikrofalowka": (280, 78, 20, 17),
-    "Wanna": (278, 78, 20, 17),
-    "Umywalka": (303, 78, 20, 17),
-    "Toaleta": (328, 78, 20, 17),
-    "Sofa": (7, 134, 54, 35),
-    "Telewizor": (222, 266, 38, 30),
-    "Stolik": (278, 278, 36, 20),
-    "Biurko": (169, 266, 39, 34),
-    "Komputer": (65, 12, 17, 17),
-    "Regal": (9, 192, 34, 57),
-    "Lozko": (8, 319, 53, 56),
 }
 
 ROOMS = {
@@ -123,49 +102,7 @@ class TopDown:
         }
         self.toy_box = pygame.Rect(650, 560, 70, 60)
         self.office_inspect = pygame.Rect(500, 140, 170, 90)
-        self.furniture_sheet = self._load_furniture_sheet()
-        self.furniture_textures = self._build_furniture_textures()
         self._position_room_objects()
-
-    def _load_furniture_sheet(self):
-        sheet_path = os.path.join(
-            os.path.dirname(os.path.dirname(__file__)),
-            "textures free make no mistakes",
-            "fancy_mansion_furnitureset.png",
-        )
-        try:
-            return pygame.image.load(sheet_path).convert_alpha()
-        except (pygame.error, FileNotFoundError):
-            return None
-
-    def _build_furniture_textures(self):
-        if self.furniture_sheet is None:
-            return {}
-
-        preview_width, preview_height = 417, 384
-        sheet_width, sheet_height = self.furniture_sheet.get_size()
-        textures = {}
-        for name, (x, y, width, height) in FURNITURE_SPRITES.items():
-            source_rect = pygame.Rect(
-                round(x * sheet_width / preview_width),
-                round(y * sheet_height / preview_height),
-                max(1, round(width * sheet_width / preview_width)),
-                max(1, round(height * sheet_height / preview_height)),
-            ).clip(self.furniture_sheet.get_rect())
-            if source_rect.width and source_rect.height:
-                textures[name] = self.furniture_sheet.subsurface(source_rect).copy()
-        return textures
-
-    def _draw_furniture(self, screen, name, rect):
-        texture = self.furniture_textures.get(name)
-        if texture is None:
-            pygame.draw.rect(screen, (75, 55, 35), rect)
-            pygame.draw.rect(screen, (220, 190, 130), rect, 3)
-        else:
-            # Nearest-neighbor scaling keeps the supplied pixel art crisp.
-            screen.blit(pygame.transform.scale(texture, rect.size), rect)
-        label = self.small_font.render(name, True, (255, 255, 255))
-        screen.blit(label, label.get_rect(center=rect.center))
 
     def _position_room_objects(self):
         bounds = ROOMS[self.room_id]["bounds"]
@@ -259,9 +196,6 @@ class TopDown:
 
     def update(self):
         keys = pygame.key.get_pressed()
-        if keys[pygame.K_f]:
-            # F toggles from KEYDOWN only; this branch intentionally does not repeat toggles.
-            pass
         dx = int(keys[pygame.K_d] or keys[pygame.K_RIGHT]) - int(keys[pygame.K_a] or keys[pygame.K_LEFT])
         dy = int(keys[pygame.K_s] or keys[pygame.K_DOWN]) - int(keys[pygame.K_w] or keys[pygame.K_UP])
         room = ROOMS[self.room_id]
@@ -271,7 +205,6 @@ class TopDown:
 
         remaining = self._timer_remaining()
         if remaining == 0 and self.microwave_started_at is not None:
-            # The meal appears in inventory when the ten-second timer finishes.
             self.quest_state["meal_ready"] = True
 
     def _draw_darkness(self, screen):
@@ -314,9 +247,15 @@ class TopDown:
         pygame.draw.rect(screen, (139, 69, 19), self.exit_door)
         pygame.draw.rect(screen, (220, 180, 120), self.exit_door, 2)
 
-        # Render the supplied sprites instead of plain placeholder furniture blocks.
+        # Original placeholder furniture blocks.
         for name, furniture_rect in room["furniture"]:
-            self._draw_furniture(screen, name, furniture_rect)
+            color = (75, 55, 35)
+            if name == "Mikrofalowka":
+                color = (130, 135, 140)
+            pygame.draw.rect(screen, color, furniture_rect)
+            pygame.draw.rect(screen, (220, 190, 130), furniture_rect, 3)
+            label = self.small_font.render(name, True, (255, 255, 255))
+            screen.blit(label, label.get_rect(center=furniture_rect.center))
 
         if self.room_id == "kitchen":
             remaining = self._timer_remaining()
@@ -349,7 +288,6 @@ class TopDown:
                 inspected = self.small_font.render("Biuro sprawdzone", True, (150, 240, 150))
                 screen.blit(inspected, (self.office_inspect.left, self.office_inspect.top - 22))
 
-        # Switch next to the exit door.
         switch_color = (245, 220, 100) if self.lights_on[self.room_id] else (100, 65, 50)
         pygame.draw.rect(screen, (35, 35, 35), self.light_switch.inflate(6, 6), border_radius=5)
         pygame.draw.rect(screen, switch_color, self.light_switch, border_radius=4)
@@ -374,7 +312,7 @@ class TopDown:
             prompt_text = "E: wlacz swiatlo" if not self.lights_on[self.room_id] else "E: wylacz swiatlo"
         elif self.room_id == "kitchen" and self._near_microwave():
             if self.quest_state["meal_ready"]:
-                prompt_text = "Talerz gotowy - E, aby zabrac go" if self.quest_state["meal_ready"] else ""
+                prompt_text = "Talerz gotowy - E, aby zabrac go"
             elif self.microwave_started_at is not None:
                 prompt_text = "Mikrofalowka pracuje - poczekaj 10 sekund"
             else:
