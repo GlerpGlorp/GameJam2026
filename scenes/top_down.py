@@ -3,6 +3,7 @@ import pygame
 
 from player import Player
 from settings import SCREEN_HEIGHT, SCREEN_WIDTH
+from ui_tasks import draw_task_list
 
 
 WALL_THICKNESS = 20
@@ -258,17 +259,6 @@ class TopDown:
             pygame.draw.circle(darkness, (65, 65, 70), center, 35)
         screen.blit(darkness, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
 
-    def _draw_tasks(self, screen):
-        tasks = [("Podaj kolacje bratu", self.quest_state["meal_delivered"]),
-                 ("Zbierz zabawki do pudelka", self.quest_state["toys_delivered"]),
-                 ("Sprawdz biuro ojca", self.quest_state["office_seen"])]
-        if self.quest_state["meal_delivered"] and self.quest_state["toys_delivered"]:
-            tasks.append(("Idz do lazienki na dole", self.quest_state["bathroom_done"]))
-        for index, (text, done) in enumerate(tasks):
-            label = self.small_font.render(f"{'[x]' if done else '[ ]'} {text}", True,
-                                           (150, 240, 150) if done else (255, 255, 255))
-            screen.blit(label, (SCREEN_WIDTH - label.get_width() - 12, 105 + index * 23))
-
     def _draw_dialogue(self, screen):
         text = self.quest_state["dialogue"]
         if not text or pygame.time.get_ticks() > self.quest_state["dialogue_until"]:
@@ -361,7 +351,7 @@ class TopDown:
             self._draw_darkness(screen)
 
         screen.blit(self.font.render(room["name"], True, (255, 255, 255)), (35, 32))
-        self._draw_tasks(screen)
+        draw_task_list(screen, self.quest_state)
         if self.quest_state["has_key"]:
             screen.blit(self.small_font.render("KLUCZ", True, (255, 220, 50)), (SCREEN_WIDTH - 90, 20))
         if self.quest_state["meal_ready"]:

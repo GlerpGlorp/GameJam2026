@@ -3,6 +3,7 @@ import pygame
 
 from player import Player
 from settings import SCREEN_HEIGHT, SCREEN_WIDTH
+from ui_tasks import draw_task_list
 
 
 WORLD_WIDTH = 2500
@@ -27,7 +28,6 @@ class SideView:
         self.font = pygame.font.Font(None, 36)
         self.small_font = pygame.font.Font(None, 24)
         self.dialogue_font = pygame.font.Font(None, 34)
-        self.task_font = pygame.font.Font(None, 23)
         self.camera_x = 0
         self.floor_number = 1
         self.study_unlocked = False
@@ -176,28 +176,6 @@ class SideView:
             pygame.draw.circle(darkness, (65, 65, 70), center, 35)
         screen.blit(darkness, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
 
-    def _draw_tasks(self, screen):
-        """Keep the shared quest checklist visible while in the corridor."""
-        tasks = [
-            ("Podaj kolacje bratu", self.quest_state["meal_delivered"]),
-            ("Zabawki do pudelka", self.quest_state["toys_delivered"]),
-            ("Sprawdz biuro ojca", self.quest_state["office_seen"]),
-        ]
-        if self.quest_state["meal_delivered"] and self.quest_state["toys_delivered"]:
-            tasks.append(("Idz do lazienki na dole", self.quest_state["bathroom_done"]))
-
-        panel = pygame.Rect(SCREEN_WIDTH - 275, 92, 260, 24 + len(tasks) * 27)
-        pygame.draw.rect(screen, (15, 15, 18), panel, border_radius=6)
-        pygame.draw.rect(screen, (130, 130, 130), panel, 1, border_radius=6)
-        title = self.task_font.render("ZADANIA", True, (255, 225, 130))
-        screen.blit(title, (panel.x + 10, panel.y + 6))
-
-        for index, (text, done) in enumerate(tasks):
-            mark = "[x]" if done else "[ ]"
-            color = (150, 240, 150) if done else (245, 245, 245)
-            rendered = self.task_font.render(f"{mark} {text}", True, color)
-            screen.blit(rendered, (panel.x + 10, panel.y + 28 + index * 27))
-
     def _draw_dialogue(self, screen):
         text = self.quest_state["dialogue"]
         if not text or pygame.time.get_ticks() > self.quest_state["dialogue_until"]:
@@ -272,8 +250,8 @@ class SideView:
             screen.blit(self.small_font.render("TALERZ Z JEDZENIEM", True, (255, 230, 150)),
                         (SCREEN_WIDTH - 190, 48))
 
-        # Draw on top of the corridor/HUD so the checklist is always visible.
-        self._draw_tasks(screen)
+        # Shared checklist with the exact same panel in the top-down rooms.
+        draw_task_list(screen, self.quest_state)
 
         if self._near_light_switch():
             prompt = "Brak prądu - światła nie działają" if self.quest_state["lights_out"] else "E: przełącz światło"
