@@ -1,4 +1,5 @@
 import pygame
+import types
 
 
 BED_DARK = (63, 42, 34)
