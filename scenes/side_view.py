@@ -25,6 +25,7 @@ class SideView:
         self.font = pygame.font.Font(None, 36)
         self.small_font = pygame.font.Font(None, 28)
         self.camera_x = 0
+        self.floor_number = 1
 
         # Widely spaced doors in a long side-view hallway.
         door_centers = (430, 850, 1270, 1690)
@@ -51,8 +52,19 @@ class SideView:
                 return room_id
         return None
 
+    def _nearby_stairs(self):
+        return self.player.rect.colliderect(self.stairs)
+
     def handle_event(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_e:
+            if self._nearby_stairs():
+                self.floor_number = 2 if self.floor_number == 1 else 1
+                # Keep the player by the stairs after changing corridors.
+                self.player.rect.centerx = self.stairs.centerx
+                self.player.rect.bottom = FLOOR_Y
+                self._update_camera()
+                return None
+
             room_id = self._nearby_door()
             if room_id:
                 return "top", room_id
@@ -82,13 +94,14 @@ class SideView:
 
         # Long corridor and floor, drawn in world coordinates relative to the camera.
         corridor = pygame.Rect(0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP)
-        pygame.draw.rect(screen, (65, 65, 65), self._screen_rect(corridor))
+        corridor_color = (65, 65, 65) if self.floor_number == 1 else (72, 68, 82)
+        pygame.draw.rect(screen, corridor_color, self._screen_rect(corridor))
         pygame.draw.rect(screen, (100, 100, 100), self._screen_rect(self.floor))
         pygame.draw.line(screen, (125, 125, 125),
                          (0 - self.camera_x, CORRIDOR_TOP),
                          (WORLD_WIDTH - self.camera_x, CORRIDOR_TOP), 8)
 
-        # Stairs at the far left of the corridor.
+        # Stairs connect the ground-floor corridor to the second corridor.
         stairs = self._screen_rect(self.stairs)
         pygame.draw.rect(screen, (90, 65, 42), stairs)
         for step in range(5):
@@ -110,13 +123,17 @@ class SideView:
         player_screen_rect = self._screen_rect(self.player.rect)
         pygame.draw.rect(screen, self.player.color, player_screen_rect)
 
-        title = self.font.render("Widok boczny - korytarz", True, (255, 255, 255))
+        title = self.font.render(f"Widok boczny - korytarz, pietro {self.floor_number}", True, (255, 255, 255))
         screen.blit(title, (20, 20))
 
-        room_id = self._nearby_door()
-        if room_id:
-            prompt_text = f"Nacisnij E, aby wejsc: {ROOM_LABELS[room_id]}"
+        if self._nearby_stairs():
+            destination = "drugiego korytarza" if self.floor_number == 1 else "pierwszego korytarza"
+            prompt_text = f"Nacisnij E, aby wejsc do {destination}"
         else:
-            prompt_text = "Podejdz do drzwi i nacisnij E"
+            room_id = self._nearby_door()
+            if room_id:
+                prompt_text = f"Nacisnij E, aby wejsc: {ROOM_LABELS[room_id]}"
+            else:
+                prompt_text = "Podejdz do drzwi lub schodow i nacisnij E"
         hint = self.small_font.render(prompt_text, True, (220, 220, 220))
         screen.blit(hint, (20, 60))
