@@ -14,7 +14,6 @@ DUVET_DARK = (58, 84, 111)
 
 def _draw_bed(screen, rect):
     """Draw a richly detailed top-down bed from layered pixel-art shapes."""
-    # Floor shadow and wooden frame
     shadow = rect.move(5, 6)
     pygame.draw.rect(screen, (37, 31, 29), shadow, border_radius=5)
     frame = rect.inflate(-2, -2)
@@ -27,7 +26,6 @@ def _draw_bed(screen, rect):
     headboard = pygame.Rect(rect.x + 3, rect.y + 2, rect.width - 6, headboard_h)
     pygame.draw.rect(screen, (71, 45, 34), headboard, border_radius=4)
     pygame.draw.rect(screen, BED_WOOD_LIGHT, headboard.inflate(-5, -4), border_radius=3)
-    # Wood inlay and end-cap details
     pygame.draw.line(screen, (190, 145, 105),
                      (headboard.x + 8, headboard.y + 4),
                      (headboard.right - 8, headboard.y + 4), 2)
@@ -44,12 +42,10 @@ def _draw_bed(screen, rect):
     pygame.draw.line(screen, (211, 201, 181),
                      (inner_mattress.x + 5, inner_mattress.y + 5),
                      (inner_mattress.right - 5, inner_mattress.y + 5), 1)
-    # Mattress piping around visible sides
     pygame.draw.line(screen, (159, 143, 123), mattress.bottomleft, mattress.bottomright, 2)
     pygame.draw.line(screen, (159, 143, 123), mattress.bottomleft, mattress.topleft, 2)
     pygame.draw.line(screen, (159, 143, 123), mattress.bottomright, mattress.topright, 2)
 
-    # Two plump pillows, sized proportionally so they work on every bed.
     pillow_gap = max(4, rect.width // 45)
     pillow_w = max(20, (mattress.width - pillow_gap * 3) // 2)
     pillow_h = max(13, min(rect.height // 5, mattress.height // 2))
@@ -63,12 +59,10 @@ def _draw_bed(screen, rect):
         pygame.draw.line(screen, (205, 196, 177),
                          (pillow.x + 5, pillow.y + 4),
                          (pillow.right - 5, pillow.y + 4), 1)
-        # Tiny sewn corner stitches
         for stitch_x in (pillow.x + 4, pillow.right - 5):
             pygame.draw.line(screen, (182, 170, 151),
                              (stitch_x, pillow.y + 6), (stitch_x, pillow.bottom - 5), 1)
 
-    # Folded duvet across the lower bed with panels, seam and stitched border.
     duvet_top = pillow_y + pillow_h + max(4, rect.height // 28)
     duvet = pygame.Rect(mattress.x + 3, duvet_top, mattress.width - 6,
                         max(12, mattress.bottom - duvet_top - 5))
@@ -79,7 +73,6 @@ def _draw_bed(screen, rect):
                      (duvet.x + 5, duvet.y + 4), (duvet.right - 5, duvet.y + 4), 1)
     pygame.draw.line(screen, (76, 105, 129),
                      (duvet.x + 5, duvet.bottom - 4), (duvet.right - 5, duvet.bottom - 4), 2)
-    # Quilted vertical panels and a subtle center fold
     panel_count = 3 if duvet.width >= 100 else 2
     for i in range(1, panel_count):
         seam_x = duvet.x + (duvet.width * i) // panel_count
@@ -90,7 +83,6 @@ def _draw_bed(screen, rect):
     pygame.draw.line(screen, (219, 218, 198),
                      (duvet.x + 8, duvet.centery), (duvet.right - 8, duvet.centery), 1)
 
-    # Frame rails and short feet anchor the bed to the floor.
     rail_y = rect.bottom - max(8, rect.height // 14)
     pygame.draw.line(screen, (79, 49, 37),
                      (rect.x + 8, rail_y), (rect.right - 8, rail_y), 4)
@@ -103,32 +95,26 @@ def _draw_bed(screen, rect):
 
 
 def _draw_family_photo(screen, rect, key_revealed):
-    """Draw a framed family portrait, or the key revealed from behind it."""
+    """Draw the portrait in place; reveal the hidden key without moving it."""
     if key_revealed:
-        # Key peeks out from behind the frame after the player moves the photo.
-        pygame.draw.rect(screen, (77, 51, 35), rect.move(4, 5), border_radius=2)
-        pygame.draw.circle(screen, (110, 75, 26), (rect.x + 10, rect.centery + 3), 7, 4)
-        pygame.draw.circle(screen, (255, 211, 83), (rect.x + 10, rect.centery + 3), 6, 2)
+        # The key remains tucked behind the stationary frame, with its shaft showing.
+        key_y = rect.centery + 3
+        pygame.draw.circle(screen, (110, 75, 26), (rect.x + 10, key_y), 7, 4)
+        pygame.draw.circle(screen, (255, 211, 83), (rect.x + 10, key_y), 6, 2)
         pygame.draw.line(screen, (255, 211, 83),
-                         (rect.x + 16, rect.centery + 3),
-                         (rect.right + 15, rect.centery + 3), 4)
+                         (rect.x + 16, key_y), (rect.right + 15, key_y), 4)
         pygame.draw.line(screen, (255, 211, 83),
-                         (rect.right + 8, rect.centery + 3),
-                         (rect.right + 8, rect.centery + 10), 3)
-        # Photo is tilted aside, still visible beside the revealed key.
-        frame = rect.move(12, -4)
-    else:
-        frame = rect
+                         (rect.right + 8, key_y), (rect.right + 8, key_y + 7), 3)
 
-    pygame.draw.rect(screen, (52, 36, 27), frame.inflate(6, 6), border_radius=3)
-    pygame.draw.rect(screen, (183, 132, 78), frame.inflate(2, 2), border_radius=2)
-    pygame.draw.rect(screen, (226, 211, 173), frame)
-    image = frame.inflate(-6, -6)
+    # The frame never changes position when inspected.
+    pygame.draw.rect(screen, (52, 36, 27), rect.inflate(6, 6), border_radius=3)
+    pygame.draw.rect(screen, (183, 132, 78), rect.inflate(2, 2), border_radius=2)
+    pygame.draw.rect(screen, (226, 211, 173), rect)
+    image = rect.inflate(-6, -6)
     pygame.draw.rect(screen, (113, 157, 171), image)
     pygame.draw.rect(screen, (83, 117, 93),
                      (image.x, image.y + image.height // 2,
                       image.width, image.height - image.height // 2))
-    # Three simple portrait figures and a warm indoor backdrop.
     people = [
         (image.x + image.width // 4, (238, 193, 149), (86, 102, 139)),
         (image.centerx, (224, 177, 136), (146, 83, 72)),
@@ -146,31 +132,46 @@ def _draw_family_photo(screen, rect, key_revealed):
 
 
 def apply_room_details(top):
-    """Add detailed beds and the interactive portrait on the study cabinet."""
-    photo_rect = pygame.Rect(548, 111, 42, 36)
-    top.family_photo_rect = photo_rect
-
+    """Add detailed beds and one shared desk/photo interaction."""
+    # Place the portrait on the desk's upper surface.
+    top.family_photo_rect = pygame.Rect(548, 141, 42, 20)
     original_handle_event = top.handle_event
 
-    def handle_event_with_photo(self, event):
+    def handle_event_with_desk(self, event):
         if (event.type == pygame.KEYDOWN and event.key == pygame.K_e
-                and self.room_id == "study" and self._near_rect(self.family_photo_rect, 48)):
+                and self.room_id == "study"
+                and (self._near_rect(self.family_photo_rect, 48)
+                     or self._near_rect(self.office_inspect, 45))):
             if not self.quest_state.get("family_photo_seen", False):
                 self.quest_state["family_photo_seen"] = True
+                self.quest_state["office_seen"] = True
                 self.quest_state["basement_key"] = True
-                self.quest_state["dialogue"] = "Przesunąłem zdjęcie. Za nim był klucz do piwnicy!"
+                self.quest_state["dialogue"] = "Sprawdziłem komodę. Za rodzinnym zdjęciem był klucz do piwnicy!"
                 self.quest_state["dialogue_until"] = pygame.time.get_ticks() + 5500
             else:
-                self.quest_state["dialogue"] = "To nasze rodzinne zdjęcie. Za nim znalazłem już klucz."
+                self.quest_state["dialogue"] = "Za rodzinnym zdjęciem znalazłem już klucz do piwnicy."
                 self.quest_state["dialogue_until"] = pygame.time.get_ticks() + 4000
             return None
         return original_handle_event(event)
 
-    top.handle_event = types.MethodType(handle_event_with_photo, top)
+    top.handle_event = types.MethodType(handle_event_with_desk, top)
     original_draw = top.draw
+    original_draw_tasks = top._draw_tasks
 
     def draw_with_room_details(self, screen):
-        original_draw(screen)
+        # Suppress the old separate "Biuro sprawdzone" caption; restore state
+        # immediately afterward, then redraw the quest list with the true value.
+        office_seen = self.quest_state.get("office_seen", False)
+        if self.room_id == "study" and office_seen:
+            self.quest_state["office_seen"] = False
+        self._draw_tasks = lambda _screen: None
+        try:
+            original_draw(screen)
+        finally:
+            self._draw_tasks = original_draw_tasks
+            self.quest_state["office_seen"] = office_seen
+        self._draw_tasks(screen)
+
         if self.toilet_phase is not None:
             return
 
@@ -180,11 +181,19 @@ def apply_room_details(top):
                 _draw_bed(screen, rect)
 
         if self.room_id == "study":
+            # Repaint the cabinet after its normal furniture pass, so no old
+            # tinted pixels show through the all-brown cabinet surface.
+            from scenes.top_down import _draw_desk_cabinet
+            desk_rect = next((rect for name, rect in room["furniture"] if name == "Biurko"), None)
+            if desk_rect is not None:
+                _draw_desk_cabinet(screen, desk_rect)
             _draw_family_photo(screen, self.family_photo_rect,
                                self.quest_state.get("family_photo_seen", False))
-            if not self.quest_state.get("family_photo_seen", False) and self._near_rect(self.family_photo_rect, 48):
-                hint = self.small_font.render("E: obejrzyj zdjecie", True, (255, 235, 170))
-                screen.blit(hint, (self.family_photo_rect.left - 20,
-                                   self.family_photo_rect.top - 22))
+            if not self.quest_state.get("family_photo_seen", False) and (
+                    self._near_rect(self.family_photo_rect, 48)
+                    or self._near_rect(self.office_inspect, 45)):
+                hint = self.small_font.render("E: sprawdz komode i zdjecie", True, (255, 235, 170))
+                screen.blit(hint, (self.office_inspect.left - 10,
+                                   self.office_inspect.bottom + 5))
 
     top.draw = types.MethodType(draw_with_room_details, top)
