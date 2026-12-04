@@ -6,6 +6,7 @@ from settings import FPS, SCREEN_HEIGHT, SCREEN_WIDTH
 from visual_enhancements import apply_visual_enhancements
 from room_details import apply_room_details
 from furniture_squares import apply_plain_furniture
+from interaction_hints import apply_interaction_hints_and_basement
 
 
 class Game:
@@ -37,6 +38,7 @@ class Game:
         apply_visual_enhancements(side, top)
         apply_room_details(top)
         apply_plain_furniture(top)
+        apply_interaction_hints_and_basement(side, top, self.quest_state)
         self.scenes = {"side": side, "top": top}
         self.current_scene_name = "side"
         self.current_scene = self.scenes[self.current_scene_name]
