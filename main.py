@@ -52,8 +52,15 @@ class Game:
         self.dialogue_manager = DialogueManager(self.quest_state, self.scenes.values())
         side._draw_dialogue = lambda _screen: None
         top._draw_dialogue = lambda _screen: None
-        self.current_scene_name = "side"
-        self.current_scene = self.scenes[self.current_scene_name]
+
+        # Start waking up in the player's room, beside the bed, instead of in the hallway.
+        top.enter_room("my_room")
+        top.player.rect.center = (600, 330)
+        self.dialogue_manager.enqueue(
+            "Mama: Wychodzimy, nie będzie nas przez dłuższą chwilę. Pamiętaj, co miałeś zrobić."
+        )
+        self.current_scene_name = "top"
+        self.current_scene = top
 
     def change_scene(self, scene_name, scene_argument=None):
         if scene_name not in self.scenes:
