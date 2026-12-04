@@ -53,7 +53,6 @@ class Game:
         side._draw_dialogue = lambda _screen: None
         top._draw_dialogue = lambda _screen: None
 
-        # Start waking up in the player's room, beside the bed, instead of in the hallway.
         top.enter_room("my_room")
         top.player.rect.center = (600, 330)
         self.dialogue_manager.enqueue(
@@ -84,8 +83,10 @@ class Game:
                     self.change_scene(result)
 
     def update(self):
-        self.current_scene.update()
+        # Activate/expire dialogue before scene update, so movement is locked for
+        # the complete five-second display interval (including the first frame).
         self.dialogue_manager.update()
+        self.current_scene.update()
 
     def draw(self):
         self.current_scene.draw(self.screen)

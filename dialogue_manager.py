@@ -3,11 +3,11 @@ import types
 import pygame
 
 
-DIALOGUE_DURATION_MS = 1000
+DIALOGUE_DURATION_MS = 5000
 
 
 class DialogueManager:
-    """Capture scene dialogue and display queued messages globally, in order."""
+    """Queue dialogue and keep the player still while a message is shown."""
 
     def __init__(self, quest_state, scenes):
         self.quest_state = quest_state
@@ -21,6 +21,10 @@ class DialogueManager:
             self._wrap_message_producer(scene, "handle_event")
             self._wrap_message_producer(scene, "update")
 
+    @property
+    def is_blocking(self):
+        return bool(self.active_text and pygame.time.get_ticks() < self.active_until)
+
     def enqueue(self, text):
         """Add a dialogue message to the global queue."""
         if text:
@@ -32,10 +36,21 @@ class DialogueManager:
         def wrapped(_scene, *args, **kwargs):
             previous_text = self.quest_state.get("dialogue", "")
             previous_until = self.quest_state.get("dialogue_until", 0)
+            player_rect = getattr(getattr(scene, "player", None), "rect", None)
+            position_before_update = player_rect.copy() if method_name == "update" and player_rect else None
+            was_blocking = method_name == "update" and self.is_blocking
+
             result = original(*args, **kwargs)
+
+            # Let non-movement timers/logic continue, but keep the player in place.
+            if was_blocking and position_before_update is not None:
+                scene.player.rect = position_before_update
+                update_camera = getattr(scene, "_update_camera", None)
+                if update_camera is not None:
+                    update_camera()
+
             new_text = self.quest_state.get("dialogue", "")
             new_until = self.quest_state.get("dialogue_until", 0)
-
             if new_text and (new_text != previous_text or new_until != previous_until):
                 self.quest_state["dialogue"] = ""
                 self.quest_state["dialogue_until"] = 0
@@ -46,7 +61,7 @@ class DialogueManager:
 
     def update(self):
         now = pygame.time.get_ticks()
-        if self.active_text and now < self.active_until:
+        if self.is_blocking:
             return
 
         self.active_text = self.pending.pop(0) if self.pending else ""
@@ -55,7 +70,7 @@ class DialogueManager:
         self.quest_state["dialogue_until"] = self.active_until
 
     def draw(self, screen):
-        if not self.active_text or pygame.time.get_ticks() >= self.active_until:
+        if not self.is_blocking:
             return
 
         max_text_width = screen.get_width() - 2 * self.padding - 36
