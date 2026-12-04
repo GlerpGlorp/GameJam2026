@@ -79,10 +79,9 @@ ROOMS = {
 
 
 def _draw_tv(screen, rect):
-    """Draw a normally proportioned TV from simple shapes, with no image asset."""
+    """Draw a simple TV from shapes; no external image is used."""
     pygame.draw.rect(screen, (28, 29, 34), rect, border_radius=8)
     pygame.draw.rect(screen, (115, 115, 120), rect, 3, border_radius=8)
-
     screen_rect = pygame.Rect(rect.x + 9, rect.y + 8, rect.width - 18, 68)
     pygame.draw.rect(screen, (17, 21, 28), screen_rect, border_radius=4)
     pygame.draw.rect(screen, (78, 111, 139), screen_rect.inflate(-6, -6), border_radius=3)
@@ -91,17 +90,14 @@ def _draw_tv(screen, rect):
                       screen_rect.height // 2 - 3))
     pygame.draw.circle(screen, (224, 193, 113),
                        (screen_rect.right - 17, screen_rect.y + 16), 5)
-
-    pygame.draw.rect(screen, (45, 45, 49),
-                     (rect.centerx - 15, rect.bottom - 20, 30, 10))
+    pygame.draw.rect(screen, (45, 45, 49), (rect.centerx - 15, rect.bottom - 20, 30, 10))
     pygame.draw.rect(screen, (38, 38, 42),
                      (rect.x + 17, rect.bottom - 10, rect.width - 34, 8))
-    pygame.draw.rect(screen, (190, 45, 40),
-                     (rect.right - 12, rect.bottom - 20, 4, 4))
+    pygame.draw.rect(screen, (190, 45, 40), (rect.right - 12, rect.bottom - 20, 4, 4))
 
 
 def _draw_brown_table(screen, rect):
-    """Draw a small detailed brown table using only simple shapes."""
+    """Draw a detailed brown table from simple shapes."""
     leg_width = 9
     leg_height = 26
     for leg_x in (rect.x + 13, rect.right - 13 - leg_width):
@@ -114,7 +110,6 @@ def _draw_brown_table(screen, rect):
     apron = pygame.Rect(rect.x + 7, rect.y + 25, rect.width - 14, 14)
     pygame.draw.rect(screen, (119, 68, 39), apron, border_radius=2)
     pygame.draw.line(screen, (83, 47, 29), apron.bottomleft, apron.bottomright, 2)
-
     top = pygame.Rect(rect.x, rect.y, rect.width, 30)
     pygame.draw.rect(screen, (133, 77, 43), top, border_radius=4)
     pygame.draw.rect(screen, (177, 112, 64), top.inflate(-6, -6), border_radius=3)
@@ -129,16 +124,13 @@ def _draw_brown_table(screen, rect):
 
 def _draw_sofa(screen, rect):
     """Draw a pixel-art beige sofa inspired by the provided reference."""
-    # Dark offset silhouette gives the cushions and arms a crisp pixel-art outline.
     pygame.draw.rect(screen, (47, 42, 37), rect.move(0, 5), border_radius=9)
     pygame.draw.rect(screen, (106, 79, 57), rect, border_radius=9)
-
     arm_width = max(24, rect.width // 8)
     back_height = max(28, rect.height // 3)
     seat_y = rect.y + back_height + 13
     seat_height = rect.bottom - seat_y - 15
 
-    # Arms, with lighter inner faces.
     pygame.draw.rect(screen, (164, 129, 96),
                      (rect.x + 4, rect.y + 13, arm_width, rect.height - 23), border_radius=6)
     pygame.draw.rect(screen, (164, 129, 96),
@@ -171,8 +163,6 @@ def _draw_sofa(screen, rect):
     pygame.draw.line(screen, (139, 105, 77),
                      (rect.x + arm_width + 5, rect.bottom - 13),
                      (rect.right - arm_width - 5, rect.bottom - 13), 3)
-
-    # Small dark feet peek out beneath the upholstery.
     foot_width = max(10, rect.width // 16)
     for foot_x in (rect.x + 20, rect.right - 20 - foot_width):
         pygame.draw.rect(screen, (48, 47, 43),
@@ -181,6 +171,10 @@ def _draw_sofa(screen, rect):
 
 class TopDown:
     """Top-down rooms with interactables, tasks, lights, and inventory."""
+
+    TOILET_FADE_OUT_MS = 700
+    TOILET_FADE_HOLD_MS = 1200
+    TOILET_FADE_IN_MS = 900
 
     def __init__(self, quest_state):
         self.quest_state = quest_state
@@ -204,6 +198,11 @@ class TopDown:
         }
         self.toy_box = pygame.Rect(650, 560, 70, 60)
         self.office_inspect = pygame.Rect(500, 140, 170, 90)
+        # The office key remains in the downstairs bathroom until collected.
+        self.key_rect = pygame.Rect(665, 218, 34, 18)
+        self.toilet_rect = pygame.Rect(560, 440, 90, 110)
+        self.toilet_phase = None
+        self.toilet_phase_started = 0
         self._position_room_objects()
 
     def _position_room_objects(self):
@@ -229,8 +228,6 @@ class TopDown:
             if walkable.contains(candidate) and not any(candidate.colliderect(obstacle) for _name, obstacle in room["furniture"]):
                 self.player.rect = candidate
                 break
-        if room_id == "bathroom" and self.quest_state["meal_delivered"] and self.quest_state["toys_delivered"]:
-            self.quest_state["bathroom_done"] = True
 
     def _at_exit(self):
         return self.player.rect.colliderect(self.exit_door.inflate(20, 42).move(0, -12))
@@ -244,6 +241,21 @@ class TopDown:
     def _near_microwave(self):
         return self._near_rect(self.microwave_rect, 40)
 
+    def _near_key(self):
+        return self.room_id == "bathroom" and self._near_rect(self.key_rect, 48)
+
+    def _near_toilet(self):
+        return self.room_id == "bathroom" and self._near_rect(self.toilet_rect, 48)
+
+    def _can_use_toilet(self):
+        return (self._near_toilet() and self.quest_state["meal_delivered"]
+                and self.quest_state["toys_delivered"] and not self.quest_state["bathroom_done"]
+                and self.toilet_phase is None)
+
+    def _start_toilet_fade(self):
+        self.toilet_phase = "out"
+        self.toilet_phase_started = pygame.time.get_ticks()
+
     def _timer_remaining(self):
         if self.microwave_started_at is None:
             return None
@@ -255,9 +267,17 @@ class TopDown:
             if event.key == pygame.K_f:
                 self.quest_state["flashlight_on"] = not self.quest_state["flashlight_on"]
             elif event.key == pygame.K_e:
+                if self.toilet_phase is not None:
+                    return None
                 if self._at_exit():
                     return "side", self.room_id
-                if self._near_light_switch():
+                if self._near_key() and not self.quest_state["has_key"]:
+                    self.quest_state["has_key"] = True
+                    self.quest_state["dialogue"] = "Znalazłem klucz do gabinetu w łazience."
+                    self.quest_state["dialogue_until"] = pygame.time.get_ticks() + 4500
+                elif self._can_use_toilet():
+                    self._start_toilet_fade()
+                elif self._near_light_switch():
                     self.lights_on[self.room_id] = not self.lights_on[self.room_id]
                 elif self.room_id == "kitchen" and self._near_microwave():
                     if self._timer_remaining() == 0 and not self.quest_state["meal_ready"]:
@@ -296,6 +316,22 @@ class TopDown:
                 break
 
     def update(self):
+        if self.toilet_phase is not None:
+            elapsed = pygame.time.get_ticks() - self.toilet_phase_started
+            if self.toilet_phase == "out" and elapsed >= self.TOILET_FADE_OUT_MS:
+                self.quest_state["bathroom_done"] = True
+                self.quest_state["lights_out"] = True
+                self.quest_state["dialogue"] = "Zrobiło się ciemno. Światła przestały działać."
+                self.quest_state["dialogue_until"] = pygame.time.get_ticks() + 5000
+                self.toilet_phase = "hold"
+                self.toilet_phase_started = pygame.time.get_ticks()
+            elif self.toilet_phase == "hold" and elapsed >= self.TOILET_FADE_HOLD_MS:
+                self.toilet_phase = "in"
+                self.toilet_phase_started = pygame.time.get_ticks()
+            elif self.toilet_phase == "in" and elapsed >= self.TOILET_FADE_IN_MS:
+                self.toilet_phase = None
+            return
+
         keys = pygame.key.get_pressed()
         dx = int(keys[pygame.K_d] or keys[pygame.K_RIGHT]) - int(keys[pygame.K_a] or keys[pygame.K_LEFT])
         dy = int(keys[pygame.K_s] or keys[pygame.K_DOWN]) - int(keys[pygame.K_w] or keys[pygame.K_UP])
@@ -332,6 +368,29 @@ class TopDown:
         pygame.draw.line(screen, yellow, (x + 13, y + 7), (x + 28, y + 7), 3)
         pygame.draw.line(screen, yellow, (x + 22, y + 7), (x + 22, y + 12), 2)
 
+    def _draw_world_key(self, screen, rect):
+        gold = (255, 205, 45)
+        pygame.draw.circle(screen, (95, 62, 18), (rect.x + 9, rect.y + 10), 8, 5)
+        pygame.draw.circle(screen, gold, (rect.x + 9, rect.y + 10), 7, 3)
+        pygame.draw.line(screen, gold, (rect.x + 16, rect.y + 10), (rect.right + 8, rect.y + 10), 5)
+        pygame.draw.line(screen, gold, (rect.x + 27, rect.y + 10), (rect.x + 27, rect.y + 17), 4)
+        pygame.draw.line(screen, gold, (rect.right + 5, rect.y + 10), (rect.right + 5, rect.y + 15), 3)
+
+    def _draw_toilet_fade(self, screen):
+        if self.toilet_phase is None:
+            return
+        elapsed = pygame.time.get_ticks() - self.toilet_phase_started
+        if self.toilet_phase == "out":
+            alpha = min(255, int(255 * elapsed / self.TOILET_FADE_OUT_MS))
+        elif self.toilet_phase == "hold":
+            alpha = 255
+        else:
+            alpha = max(0, 255 - int(255 * elapsed / self.TOILET_FADE_IN_MS))
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
+        overlay.fill((0, 0, 0))
+        overlay.set_alpha(alpha)
+        screen.blit(overlay, (0, 0))
+
     def _draw_tasks(self, screen):
         tasks = [
             ("Podaj kolacje bratu", self.quest_state["meal_delivered"]),
@@ -359,7 +418,7 @@ class TopDown:
         for name, furniture_rect in room["furniture"]:
             if name == "Telewizor":
                 _draw_tv(screen, furniture_rect)
-            elif name == "Stolik":
+            elif name in ("Stolik", "Stol"):
                 _draw_brown_table(screen, furniture_rect)
             elif name == "Sofa":
                 _draw_sofa(screen, furniture_rect)
@@ -371,11 +430,17 @@ class TopDown:
                 pygame.draw.rect(screen, (220, 190, 130), furniture_rect, 3)
 
             label = self.small_font.render(name, True, (255, 255, 255))
-            if name in ("Telewizor", "Stolik", "Sofa"):
+            if name in ("Telewizor", "Stolik", "Stol", "Sofa"):
                 label_rect = label.get_rect(midtop=(furniture_rect.centerx, furniture_rect.bottom + 2))
             else:
                 label_rect = label.get_rect(center=furniture_rect.center)
             screen.blit(label, label_rect)
+
+        if self.room_id == "bathroom" and not self.quest_state["has_key"]:
+            self._draw_world_key(screen, self.key_rect)
+            if self._near_key():
+                screen.blit(self.small_font.render("E: podnies klucz", True, (255, 230, 80)),
+                            (self.key_rect.left - 38, self.key_rect.top - 25))
 
         if self.room_id == "kitchen":
             remaining = self._timer_remaining()
@@ -413,23 +478,30 @@ class TopDown:
         pygame.draw.rect(screen, switch_color, self.light_switch, border_radius=4)
         self.player.draw(screen)
 
-        if not self.lights_on[self.room_id]:
+        if not self.lights_on[self.room_id] or self.quest_state.get("lights_out", False):
             self._draw_darkness(screen)
 
         title = self.font.render(room["name"], True, (255, 255, 255))
         screen.blit(title, (35, 32))
         self._draw_tasks(screen)
+        if self.quest_state["has_key"]:
+            screen.blit(self.small_font.render("KLUCZ DO GABINETU", True, (255, 220, 50)),
+                        (SCREEN_WIDTH - 200, 20))
+        if self.quest_state["basement_key"]:
+            screen.blit(self.small_font.render("KLUCZ DO PIWNICY", True, (255, 220, 50)),
+                        (SCREEN_WIDTH - 200, 44))
         if self.quest_state["meal_ready"]:
             plate = self.small_font.render("TALERZ Z JEDZENIEM", True, (255, 235, 130))
-            screen.blit(plate, (SCREEN_WIDTH - plate.get_width() - 12, 20))
-        if self.quest_state["toys_collected"]:
-            toy_count = self.small_font.render(f"Zabawki: {len(self.quest_state['toys_collected'])}/5", True, (255, 255, 255))
-            screen.blit(toy_count, (SCREEN_WIDTH - toy_count.get_width() - 12, 45))
+            screen.blit(plate, (SCREEN_WIDTH - plate.get_width() - 12, 68))
         if self.quest_state["flashlight_on"]:
             self._draw_key_icon(screen, SCREEN_WIDTH - 40, SCREEN_HEIGHT - 32)
 
-        if self._at_exit():
+        if self._can_use_toilet():
+            prompt_text = "Nacisnij E, aby skorzystac z toalety"
+        elif self._at_exit():
             prompt_text = "Nacisnij E, aby wrocic do korytarza"
+        elif self._near_key() and not self.quest_state["has_key"]:
+            prompt_text = "E: podnies klucz do gabinetu"
         elif self._near_light_switch():
             prompt_text = "E: wlacz swiatlo" if not self.lights_on[self.room_id] else "E: wylacz swiatlo"
         elif self.room_id == "kitchen" and self._near_microwave():
@@ -453,3 +525,4 @@ class TopDown:
             prompt_text = "F: latarka | Podejdz do wlacznika lub drzwi"
         prompt = self.small_font.render(prompt_text, True, (255, 255, 255))
         screen.blit(prompt, (35, SCREEN_HEIGHT - 30))
+        self._draw_toilet_fade(screen)
