@@ -4,18 +4,17 @@ from player import Player
 from settings import SCREEN_HEIGHT, SCREEN_WIDTH
 
 
-WORLD_WIDTH = 2100
+WORLD_WIDTH = 2500
 FLOOR_Y = 710
 CORRIDOR_TOP = 160
-CAMERA_MARGIN = 120
-
-ROOM_ORDER = ("kitchen", "bedroom", "living_room", "study")
+ROOM_ORDER = ("living_room", "bathroom", "kitchen", "study")
 ROOM_LABELS = {
-    "kitchen": "KUCHNIA",
-    "bedroom": "SYPIALNIA",
     "living_room": "SALON",
+    "bathroom": "LAZIENKA",
+    "kitchen": "KUCHNIA",
     "study": "GABINET",
 }
+DOOR_CENTERS = (520, 1030, 1540, 2050)
 
 
 class SideView:
@@ -27,23 +26,23 @@ class SideView:
         self.camera_x = 0
         self.floor_number = 1
 
-        # Widely spaced doors in a long side-view hallway.
-        door_centers = (430, 850, 1270, 1690)
+        # Progress is kept here while the player moves between the corridor and rooms.
+        self.has_key = False
+        self.study_unlocked = False
+        self.stairs = pygame.Rect(45, FLOOR_Y - 150, 190, 150)
+        self.key_rect = pygame.Rect(self.stairs.left + 115, self.stairs.top - 24, 28, 12)
         self.doors = {
             room_id: pygame.Rect(center - 75, FLOOR_Y - 160, 150, 160)
-            for room_id, center in zip(ROOM_ORDER, door_centers)
+            for room_id, center in zip(ROOM_ORDER, DOOR_CENTERS)
         }
-        self.stairs = pygame.Rect(45, FLOOR_Y - 150, 190, 150)
 
     def enter_room(self, room_id):
-        """On room exit, return to that room's doorway in the hallway."""
+        """Return to the corridor outside the room just exited."""
         if room_id in self.doors:
-            door = self.doors[room_id]
-            self.player.rect.centerx = door.centerx
+            self.player.rect.centerx = self.doors[room_id].centerx
             self.player.rect.bottom = FLOOR_Y
         elif room_id == "corridor":
             self.player.rect.center = (SCREEN_WIDTH // 2, FLOOR_Y - self.player.rect.height // 2)
-
         self._update_camera()
 
     def _nearby_door(self):
@@ -55,11 +54,21 @@ class SideView:
     def _nearby_stairs(self):
         return self.player.rect.colliderect(self.stairs)
 
+    def _screen_rect(self, rect):
+        return rect.move(-self.camera_x, 0)
+
+    def _player_near_key(self):
+        return self.player.rect.inflate(90, 50).colliderect(self.key_rect)
+
     def handle_event(self, event):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not self.has_key:
+            # Mouse coordinates are screen-space; the key is stored in world-space.
+            if self._screen_rect(self.key_rect).collidepoint(event.pos) and self._player_near_key():
+                self.has_key = True
+
         if event.type == pygame.KEYDOWN and event.key == pygame.K_e:
             if self._nearby_stairs():
                 self.floor_number = 2 if self.floor_number == 1 else 1
-                # Keep the player by the stairs after changing corridors.
                 self.player.rect.centerx = self.stairs.centerx
                 self.player.rect.bottom = FLOOR_Y
                 self._update_camera()
@@ -67,6 +76,12 @@ class SideView:
 
             room_id = self._nearby_door()
             if room_id:
+                if room_id == "study" and not self.study_unlocked:
+                    if not self.has_key:
+                        return None
+                    # First E unlocks the door. A second E enters it.
+                    self.study_unlocked = True
+                    return None
                 return "top", room_id
         return None
 
@@ -79,29 +94,35 @@ class SideView:
         dx = int(keys[pygame.K_d] or keys[pygame.K_RIGHT]) - int(
             keys[pygame.K_a] or keys[pygame.K_LEFT]
         )
-
-        # Horizontal corridor walls keep the player in the walkable passage.
         self.player.rect.x += dx * self.player.speed
-        self.player.rect.clamp_ip(pygame.Rect(0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP))
+        # Clamp the entire player inside the corridor instead of letting it snag
+        # on the upper/lower wall corners.
+        corridor_bounds = pygame.Rect(
+            0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP
+        )
+        self.player.rect.clamp_ip(corridor_bounds)
         self.player.rect.bottom = FLOOR_Y
         self._update_camera()
 
-    def _screen_rect(self, world_rect):
-        return world_rect.move(-self.camera_x, 0)
+    def _draw_key_icon(self, screen, x, y, scale=1):
+        yellow = (255, 215, 0)
+        pygame.draw.circle(screen, yellow, (x + 8 * scale, y + 8 * scale), 7 * scale, 3 * scale)
+        pygame.draw.line(screen, yellow, (x + 15 * scale, y + 8 * scale),
+                         (x + 32 * scale, y + 8 * scale), 4 * scale)
+        pygame.draw.line(screen, yellow, (x + 25 * scale, y + 8 * scale),
+                         (x + 25 * scale, y + 14 * scale), 3 * scale)
+        pygame.draw.line(screen, yellow, (x + 31 * scale, y + 8 * scale),
+                         (x + 31 * scale, y + 13 * scale), 3 * scale)
 
     def draw(self, screen):
         screen.fill((28, 28, 28))
-
-        # Long corridor and floor, drawn in world coordinates relative to the camera.
         corridor = pygame.Rect(0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP)
         corridor_color = (65, 65, 65) if self.floor_number == 1 else (72, 68, 82)
         pygame.draw.rect(screen, corridor_color, self._screen_rect(corridor))
         pygame.draw.rect(screen, (100, 100, 100), self._screen_rect(self.floor))
-        pygame.draw.line(screen, (125, 125, 125),
-                         (0 - self.camera_x, CORRIDOR_TOP),
+        pygame.draw.line(screen, (125, 125, 125), (-self.camera_x, CORRIDOR_TOP),
                          (WORLD_WIDTH - self.camera_x, CORRIDOR_TOP), 8)
 
-        # Stairs connect the ground-floor corridor to the second corridor.
         stairs = self._screen_rect(self.stairs)
         pygame.draw.rect(screen, (90, 65, 42), stairs)
         for step in range(5):
@@ -113,27 +134,41 @@ class SideView:
         stairs_label = self.small_font.render("SCHODY", True, (255, 255, 255))
         screen.blit(stairs_label, (stairs.centerx - stairs_label.get_width() // 2, stairs.top - 30))
 
+        if not self.has_key:
+            screen_key = self._screen_rect(self.key_rect)
+            self._draw_key_icon(screen, screen_key.x, screen_key.y, scale=1)
+            if self._player_near_key():
+                hint = self.small_font.render("Kliknij klucz", True, (255, 230, 80))
+                screen.blit(hint, (screen_key.x - 20, screen_key.y - 30))
+
         for room_id, door in self.doors.items():
             screen_door = self._screen_rect(door)
             pygame.draw.rect(screen, (139, 69, 19), screen_door)
             pygame.draw.rect(screen, (220, 180, 120), screen_door, 4)
             label = self.font.render(ROOM_LABELS[room_id], True, (255, 255, 255))
             screen.blit(label, label.get_rect(center=(screen_door.centerx, screen_door.top - 24)))
+            if room_id == "study" and not self.study_unlocked:
+                lock_text = self.small_font.render("KLODKA", True, (255, 220, 80))
+                screen.blit(lock_text, lock_text.get_rect(center=(screen_door.centerx, screen_door.centery)))
 
         player_screen_rect = self._screen_rect(self.player.rect)
         pygame.draw.rect(screen, self.player.color, player_screen_rect)
-
-        title = self.font.render(f"Widok boczny - korytarz, pietro {self.floor_number}", True, (255, 255, 255))
+        title = self.font.render(f"Korytarz - pietro {self.floor_number}", True, (255, 255, 255))
         screen.blit(title, (20, 20))
 
+        # Persistent inventory HUD in the top-right corner.
+        if self.has_key:
+            self._draw_key_icon(screen, SCREEN_WIDTH - 65, 20, scale=1)
+
         if self._nearby_stairs():
-            destination = "drugiego korytarza" if self.floor_number == 1 else "pierwszego korytarza"
-            prompt_text = f"Nacisnij E, aby wejsc do {destination}"
+            prompt_text = "Nacisnij E, aby zmienic pietro"
         else:
             room_id = self._nearby_door()
-            if room_id:
+            if room_id == "study" and not self.study_unlocked:
+                prompt_text = "Zamkniete - znajdz klucz przy schodach" if not self.has_key else "Nacisnij E, aby odblokowac; potem E, aby wejsc"
+            elif room_id:
                 prompt_text = f"Nacisnij E, aby wejsc: {ROOM_LABELS[room_id]}"
             else:
-                prompt_text = "Podejdz do drzwi lub schodow i nacisnij E"
+                prompt_text = "Podejdz do drzwi lub kliknij klucz przy schodach"
         hint = self.small_font.render(prompt_text, True, (220, 220, 220))
         screen.blit(hint, (20, 60))

@@ -15,14 +15,14 @@ ROOMS = {
             ("Stol", pygame.Rect(320, 390, 180, 100)),
         ],
     },
-    "bedroom": {
-        "name": "Sypialnia",
-        "color": (105, 82, 105),
+    "bathroom": {
+        "name": "Lazienka",
+        "color": (90, 125, 145),
         "bounds": pygame.Rect(60, 40, 680, 720),
         "furniture": [
-            ("Lozko", pygame.Rect(100, 180, 260, 180)),
-            ("Szafa", pygame.Rect(570, 110, 110, 220)),
-            ("Stolik", pygame.Rect(570, 430, 110, 70)),
+            ("Wanna", pygame.Rect(100, 110, 260, 100)),
+            ("Umywalka", pygame.Rect(540, 130, 120, 75)),
+            ("Toaleta", pygame.Rect(560, 440, 90, 110)),
         ],
     },
     "living_room": {
@@ -32,7 +32,7 @@ ROOMS = {
         "furniture": [
             ("Sofa", pygame.Rect(80, 540, 300, 90)),
             ("Telewizor", pygame.Rect(600, 150, 130, 35)),
-            ("Stolik kawowy", pygame.Rect(350, 390, 170, 90)),
+            ("Stolik", pygame.Rect(350, 390, 170, 90)),
         ],
     },
     "study": {
@@ -68,56 +68,38 @@ class TopDown:
         )
 
     def enter_room(self, room_id):
-        """Spawn just inside this room's exit, away from furniture."""
         if room_id not in ROOMS:
             return
 
         self.room_id = room_id
         self._position_exit_door()
         room = ROOMS[room_id]
-        bounds = room["bounds"].inflate(-WALL_THICKNESS * 2, -WALL_THICKNESS * 2)
-
-        # Place the player near the exit; try nearby positions if furniture is added there.
+        walkable = room["bounds"].inflate(-WALL_THICKNESS * 2, -WALL_THICKNESS * 2)
         spawn_x = self.exit_door.centerx
         spawn_y = self.exit_door.top - self.player.rect.height // 2 - 12
+
+        # Start inside the doorway and choose another nearby clear spot if needed.
         offsets = [(0, 0)]
         for distance in (55, 90, 130, 175, 220):
             offsets.extend(((-distance, 0), (distance, 0), (0, -distance)))
-
         for offset_x, offset_y in offsets:
             candidate = self.player.rect.copy()
             candidate.center = (spawn_x + offset_x, spawn_y + offset_y)
-            if bounds.contains(candidate) and not any(
+            if walkable.contains(candidate) and not any(
                 candidate.colliderect(obstacle) for _name, obstacle in room["furniture"]
             ):
                 self.player.rect = candidate
                 return
 
-        # Last-resort search on a grid ensures we don't leave the player inside furniture.
-        for y in range(bounds.bottom - self.player.rect.height, bounds.top, -30):
-            for x in range(bounds.left, bounds.right - self.player.rect.width, 30):
-                candidate = self.player.rect.copy()
-                candidate.topleft = (x, y)
-                if not any(candidate.colliderect(obstacle) for _name, obstacle in room["furniture"]):
-                    self.player.rect = candidate
-                    return
-
-        self.player.rect.center = bounds.center
-
     def _at_exit(self):
-        # The interaction area extends a little inside the room so the player
-        # can press E without walking into the wall.
-        interaction_area = self.exit_door.inflate(20, 42).move(0, -12)
-        return self.player.rect.colliderect(interaction_area)
+        return self.player.rect.colliderect(self.exit_door.inflate(20, 42).move(0, -12))
 
     def handle_event(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_e and self._at_exit():
-            # Keep the room ID so the corridor can return the player to that door.
             return "side", self.room_id
         return None
 
     def _move_axis(self, amount, axis, bounds, furniture):
-        """Resolve each pixel separately to prevent wall/furniture corner jitter."""
         direction = 1 if amount > 0 else -1
         for _ in range(abs(amount)):
             previous_position = self.player.rect.topleft
@@ -125,7 +107,6 @@ class TopDown:
                 self.player.rect.x += direction
             else:
                 self.player.rect.y += direction
-
             self.player.rect.clamp_ip(bounds)
             if any(self.player.rect.colliderect(obstacle) for _name, obstacle in furniture):
                 self.player.rect.topleft = previous_position
@@ -139,20 +120,16 @@ class TopDown:
         dy = int(keys[pygame.K_s] or keys[pygame.K_DOWN]) - int(
             keys[pygame.K_w] or keys[pygame.K_UP]
         )
-
         room = ROOMS[self.room_id]
-        # Keep the whole player inside the inner edge of the walls.
-        walkable_bounds = room["bounds"].inflate(-WALL_THICKNESS * 2, -WALL_THICKNESS * 2)
-        self._move_axis(dx * self.player.speed, "x", walkable_bounds, room["furniture"])
-        self._move_axis(dy * self.player.speed, "y", walkable_bounds, room["furniture"])
+        walkable = room["bounds"].inflate(-WALL_THICKNESS * 2, -WALL_THICKNESS * 2)
+        self._move_axis(dx * self.player.speed, "x", walkable, room["furniture"])
+        self._move_axis(dy * self.player.speed, "y", walkable, room["furniture"])
 
     def draw(self, screen):
         room = ROOMS[self.room_id]
         screen.fill((25, 25, 25))
         pygame.draw.rect(screen, room["color"], room["bounds"])
         pygame.draw.rect(screen, (190, 185, 170), room["bounds"], WALL_THICKNESS)
-
-        # Leave a visible opening in the bottom wall for the corridor exit.
         pygame.draw.rect(screen, room["color"], self.exit_door)
         pygame.draw.rect(screen, (139, 69, 19), self.exit_door)
         pygame.draw.rect(screen, (220, 180, 120), self.exit_door, 2)
@@ -166,11 +143,6 @@ class TopDown:
         self.player.draw(screen)
         title = self.font.render(room["name"], True, (255, 255, 255))
         screen.blit(title, (35, 32))
-
-        prompt_text = (
-            "Nacisnij E, aby wrocic do korytarza"
-            if self._at_exit()
-            else "Podejdz do drzwi i nacisnij E, aby wrocic"
-        )
+        prompt_text = "Nacisnij E, aby wrocic do korytarza" if self._at_exit() else "Podejdz do drzwi i nacisnij E, aby wrocic"
         prompt = self.small_font.render(prompt_text, True, (255, 255, 255))
         screen.blit(prompt, (35, SCREEN_HEIGHT - 45))
