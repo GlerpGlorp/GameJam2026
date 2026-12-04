@@ -79,7 +79,6 @@ ROOMS = {
 
 
 def _draw_tv(screen, rect):
-    """Draw a simple TV from shapes; no external image is used."""
     pygame.draw.rect(screen, (28, 29, 34), rect, border_radius=8)
     pygame.draw.rect(screen, (115, 115, 120), rect, 3, border_radius=8)
     screen_rect = pygame.Rect(rect.x + 9, rect.y + 8, rect.width - 18, 68)
@@ -97,7 +96,6 @@ def _draw_tv(screen, rect):
 
 
 def _draw_brown_table(screen, rect):
-    """Draw a sturdy brown table with continuous, full-length legs."""
     shadow = rect.move(3, 4)
     pygame.draw.rect(screen, (55, 39, 30), shadow, border_radius=3)
     support_width = max(15, rect.width // 9)
@@ -126,7 +124,6 @@ def _draw_brown_table(screen, rect):
 
 
 def _draw_desk_cabinet(screen, rect):
-    """Draw the father's desk as a dark wooden cabinet, with no separate legs."""
     body = pygame.Rect(rect.x + 5, rect.y + rect.height // 3, rect.width - 10,
                        rect.height - rect.height // 3 - 3)
     pygame.draw.rect(screen, (64, 42, 31), body)
@@ -153,7 +150,6 @@ def _draw_desk_cabinet(screen, rect):
 
 
 def _draw_sofa(screen, rect):
-    """Draw a pixel-art beige sofa inspired by the provided reference."""
     pygame.draw.rect(screen, (47, 42, 37), rect.move(0, 5), border_radius=9)
     pygame.draw.rect(screen, (106, 79, 57), rect, border_radius=9)
     arm_width = max(24, rect.width // 8)
@@ -480,16 +476,16 @@ class TopDown:
                 screen.blit(ready, (self.microwave_rect.left - 80, self.microwave_rect.top - 24))
 
         if self.room_id == "my_room":
+            deposited = self.quest_state.get("toys_deposited", set())
             for toy_name, toy_rect in self.toys.items():
                 if toy_name in self.quest_state["toys_collected"]:
                     continue
-                # Flat, muted blocks avoid a bright white outline that looked like glow.
                 pygame.draw.rect(screen, TOY_COLORS[toy_name], toy_rect)
             pygame.draw.rect(screen, (100, 67, 38), self.toy_box)
             box_label = self.small_font.render("Pudelko", True, (255, 255, 255))
             screen.blit(box_label, box_label.get_rect(center=self.toy_box.center))
             counter = self.small_font.render(
-                f"Zabawki: {len(self.quest_state['toys_collected'])}/{len(self.toys)}", True, (255, 255, 255)
+                f"Zabawki: {len(deposited)}/{len(self.toys)}", True, (255, 255, 255)
             )
             screen.blit(counter, (self.toy_box.left - 15, self.toy_box.bottom + 5))
 
@@ -510,12 +506,6 @@ class TopDown:
         title = self.font.render(room["name"], True, (255, 255, 255))
         screen.blit(title, (35, 32))
         self._draw_tasks(screen)
-        if self.quest_state["has_key"]:
-            screen.blit(self.small_font.render("KLUCZ DO GABINETU", True, (255, 220, 50)),
-                        (SCREEN_WIDTH - 200, 20))
-        if self.quest_state["basement_key"]:
-            screen.blit(self.small_font.render("KLUCZ DO PIWNICY", True, (255, 220, 50)),
-                        (SCREEN_WIDTH - 200, 44))
         if self.quest_state["meal_ready"]:
             plate = self.small_font.render("TALERZ Z JEDZENIEM", True, (255, 235, 130))
             screen.blit(plate, (SCREEN_WIDTH - plate.get_width() - 12, 68))
@@ -538,13 +528,18 @@ class TopDown:
             else:
                 prompt_text = "Kliknij mikrofalke lub E, aby wlaczyc timer"
         elif self.room_id == "my_room":
-            if len(self.quest_state["toys_collected"]) == len(self.toys) and self._near_rect(self.toy_box, 35):
-                prompt_text = "E: wloz zabawki do pudelka"
+            collected = len(self.quest_state["toys_collected"])
+            deposited = len(self.quest_state.get("toys_deposited", set()))
+            if deposited == len(self.toys) and self._near_rect(self.toy_box, 35):
+                prompt_text = "Zabawki zebrane"
+            elif (self.quest_state.get("hand_item") in {"toy_1", "toy_2", "toy_3", "toy_4", "toy_5"}
+                  and self._near_rect(self.toy_box, 35)):
+                prompt_text = "E: wloz zabawke do pudelka"
             elif any(name not in self.quest_state["toys_collected"] and self._near_rect(rect, 30)
                      for name, rect in self.toys.items()):
                 prompt_text = "E: podnies zabawke"
             else:
-                prompt_text = "Zbierz 5 kolorowych zabawek i zanies do pudelka"
+                prompt_text = f"Zabawki w pudelku: {deposited}/{len(self.toys)}"
         elif self.room_id == "study" and self._near_rect(self.office_inspect, 45):
             prompt_text = "E: sprawdz biurko ojca"
         else:

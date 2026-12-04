@@ -3,7 +3,7 @@ import types
 import pygame
 
 
-DIALOGUE_DURATION_MS = 5000
+DIALOGUE_DURATION_MS = 1000
 
 
 class DialogueManager:
@@ -32,8 +32,6 @@ class DialogueManager:
             new_until = self.quest_state.get("dialogue_until", 0)
 
             if new_text and (new_text != previous_text or new_until != previous_until):
-                # Scene code may still write directly to quest_state; intercept
-                # that write so it cannot replace the currently visible line.
                 self.quest_state["dialogue"] = previous_text
                 self.quest_state["dialogue_until"] = previous_until
                 self.pending.append(new_text)
