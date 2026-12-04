@@ -115,8 +115,12 @@ def apply_interaction_hints_and_basement(side, top, quest_state):
                 and not self.quest_state.get("fuse_box_opened", False)
                 and self._near_rect(self.fuse_box_rect, 48)):
             self.quest_state["fuse_box_opened"] = True
-            self.quest_state["dialogue"] = "Jest pusta?!?!?"
+            self.quest_state["dialogue"] = "Skrzynka jest pusta?!?!?"
             self.quest_state["dialogue_until"] = pygame.time.get_ticks() + 1000
+            self.quest_state["delayed_dialogue"] = {
+                "text": "powinienem ostrzec brata",
+                "at": pygame.time.get_ticks() + 2000,
+            }
             return None
         return original_top_event(event)
 

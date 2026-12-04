@@ -65,6 +65,11 @@ class DialogueManager:
 
     def update(self):
         now = pygame.time.get_ticks()
+        delayed_dialogue = self.quest_state.get("delayed_dialogue")
+        if delayed_dialogue and now >= delayed_dialogue["at"]:
+            self.enqueue(delayed_dialogue["text"])
+            self.quest_state["delayed_dialogue"] = None
+
         if self.active_text and now < self.active_until:
             return
 
