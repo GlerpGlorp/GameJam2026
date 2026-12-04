@@ -7,6 +7,7 @@ from scenes.side_view import FLOOR_TWO_ROOM_ORDER, ROOM_ORDER
 from scenes.top_down import ROOMS
 
 BUTTON_SIZE = (42, 34)
+PHONE_RECT = pygame.Rect(625, 275, 30, 18)
 
 
 def _draw_floating_e(screen, font, anchor, phase=0):
@@ -135,6 +136,9 @@ def apply_interaction_hints_and_basement(side, top, quest_state):
             label = self.small_font.render("Skrzynka bezpieczników", True, (255, 255, 255))
             screen.blit(label, label.get_rect(midbottom=(self.fuse_box_rect.centerx,
                                                          self.fuse_box_rect.top - 8)))
+            # A simple cream-white rectangle represents the phone in the living room.
+            pygame.draw.rect(screen, (248, 244, 224), PHONE_RECT, border_radius=2)
+            pygame.draw.rect(screen, (205, 198, 174), PHONE_RECT, 2, border_radius=2)
         target = _top_interaction(self)
         if target is not None:
             _draw_floating_e(screen, self.small_font, (target.centerx, target.top - 8))

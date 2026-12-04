@@ -73,7 +73,13 @@ class DialogueManager:
         if self.active_text and now < self.active_until:
             return
 
-        self.active_text = self.pending.pop(0) if self.pending else ""
+        sequence = self.quest_state.setdefault("dialogue_sequence", [])
+        if self.pending:
+            self.active_text = self.pending.pop(0)
+        elif sequence:
+            self.active_text = sequence.pop(0)
+        else:
+            self.active_text = ""
         duration = (MOTHER_DIALOGUE_DURATION_MS
                     if self.active_text.startswith(MOTHER_DIALOGUE_PREFIX)
                     else DEFAULT_DIALOGUE_DURATION_MS)

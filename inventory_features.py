@@ -220,6 +220,17 @@ def apply_inventory_and_basement_lock(side, top, quest_state):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_e:
             state = self.quest_state
             room_id = self._nearby_door()
+            if room_id == "brothers_room" and state.get("fuse_box_opened"):
+                if not state.get("brother_warning_sequence_started", False):
+                    state["brother_warning_sequence_started"] = True
+                    state["dialogue_sequence"] = [
+                        "Talerz jest pusty.Widać że był głodny",
+                        "Tylko wejde na sekunde i go ostrzege przed brakiem światła...",
+                        "*RING RING*",
+                        "o chyba telefon dzwoni z dołu powinienem najpierw odebrać i zobaczyć czy to nie nasi rodzice",
+                    ]
+                return None
+
             if self.floor_number == 1 and room_id == "study" and not self.study_unlocked:
                 if state.get("hand_item") == "key_study":
                     state["hand_item"] = None
