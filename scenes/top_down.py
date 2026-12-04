@@ -97,29 +97,69 @@ def _draw_tv(screen, rect):
 
 
 def _draw_brown_table(screen, rect):
-    """Draw a detailed brown table from simple shapes."""
-    leg_width = 9
-    leg_height = 26
-    for leg_x in (rect.x + 13, rect.right - 13 - leg_width):
-        pygame.draw.rect(screen, (91, 52, 31),
-                         (leg_x, rect.bottom - leg_height, leg_width, leg_height))
-        pygame.draw.line(screen, (190, 126, 74),
-                         (leg_x + 2, rect.bottom - leg_height + 2),
-                         (leg_x + 2, rect.bottom - 3), 2)
+    """Draw a sturdy brown table with continuous, full-length legs."""
+    shadow = rect.move(3, 4)
+    pygame.draw.rect(screen, (55, 39, 30), shadow, border_radius=3)
 
-    apron = pygame.Rect(rect.x + 7, rect.y + 25, rect.width - 14, 14)
-    pygame.draw.rect(screen, (119, 68, 39), apron, border_radius=2)
+    # Draw two broad supports from the apron all the way to the floor edge;
+    # this avoids the disconnected-looking short leg fragments.
+    support_width = max(15, rect.width // 9)
+    support_top = rect.y + max(29, rect.height // 3)
+    support_bottom = rect.bottom - 3
+    for support_x in (rect.x + 15, rect.right - 15 - support_width):
+        support = pygame.Rect(support_x, support_top, support_width, support_bottom - support_top)
+        pygame.draw.rect(screen, (102, 59, 35), support)
+        pygame.draw.line(screen, (153, 94, 57), support.topleft,
+                         (support.left, support.bottom), 2)
+        pygame.draw.line(screen, (72, 43, 29), support.topright,
+                         support.bottomright, 2)
+
+    apron = pygame.Rect(rect.x + 7, rect.y + 24, rect.width - 14, max(10, rect.height // 7))
+    pygame.draw.rect(screen, (119, 68, 39), apron)
     pygame.draw.line(screen, (83, 47, 29), apron.bottomleft, apron.bottomright, 2)
-    top = pygame.Rect(rect.x, rect.y, rect.width, 30)
+
+    top_height = max(24, rect.height // 3)
+    top = pygame.Rect(rect.x, rect.y, rect.width, top_height)
     pygame.draw.rect(screen, (133, 77, 43), top, border_radius=4)
     pygame.draw.rect(screen, (177, 112, 64), top.inflate(-6, -6), border_radius=3)
     pygame.draw.line(screen, (211, 154, 96),
                      (top.x + 7, top.y + 5), (top.right - 8, top.y + 5), 2)
     pygame.draw.line(screen, (151, 91, 52),
-                     (top.x + 18, top.y + 14), (top.right - 20, top.y + 14), 1)
-    pygame.draw.line(screen, (151, 91, 52),
-                     (top.x + 35, top.y + 21), (top.right - 32, top.y + 21), 1)
+                     (top.x + 18, top.y + top_height // 2),
+                     (top.right - 20, top.y + top_height // 2), 1)
     pygame.draw.line(screen, (105, 60, 35), top.bottomleft, top.bottomright, 2)
+
+
+def _draw_desk_cabinet(screen, rect):
+    """Draw the father's desk as a dark wooden cabinet, with no separate legs."""
+    # Cabinet body clearly distinguishes the storage base from its thick top.
+    body = pygame.Rect(rect.x + 5, rect.y + rect.height // 3, rect.width - 10,
+                       rect.height - rect.height // 3 - 3)
+    pygame.draw.rect(screen, (64, 42, 31), body)
+    pygame.draw.rect(screen, (105, 67, 43), body, 2)
+    pygame.draw.rect(screen, (84, 53, 36),
+                     pygame.Rect(body.x + 5, body.y + 5, body.width - 10, body.height - 8))
+
+    # Two cabinet doors and a center seam make the base read as a komoda.
+    panel_gap = 4
+    panel_width = max(1, (body.width - 16 - panel_gap) // 2)
+    panel_height = max(1, body.height - 16)
+    for index in range(2):
+        panel = pygame.Rect(body.x + 7 + index * (panel_width + panel_gap),
+                            body.y + 6, panel_width, panel_height)
+        pygame.draw.rect(screen, (112, 72, 45), panel)
+        pygame.draw.rect(screen, (74, 47, 34), panel, 2)
+        handle_x = panel.right - 7
+        pygame.draw.circle(screen, (214, 174, 91), (handle_x, panel.centery), 2)
+
+    top_height = max(18, rect.height // 4)
+    top = pygame.Rect(rect.x, rect.y, rect.width, top_height)
+    pygame.draw.rect(screen, (61, 39, 29), top.move(2, 3), border_radius=3)
+    pygame.draw.rect(screen, (91, 57, 37), top, border_radius=3)
+    pygame.draw.rect(screen, (128, 83, 51), top.inflate(-6, -6), border_radius=2)
+    pygame.draw.line(screen, (167, 116, 72),
+                     (top.x + 7, top.y + 5), (top.right - 8, top.y + 5), 2)
+    pygame.draw.line(screen, (70, 44, 31), top.bottomleft, top.bottomright, 2)
 
 
 def _draw_sofa(screen, rect):
@@ -198,7 +238,6 @@ class TopDown:
         }
         self.toy_box = pygame.Rect(650, 560, 70, 60)
         self.office_inspect = pygame.Rect(500, 140, 170, 90)
-        # The office key remains in the downstairs bathroom until collected.
         self.key_rect = pygame.Rect(665, 218, 34, 18)
         self.toilet_rect = pygame.Rect(560, 440, 90, 110)
         self.toilet_phase = None
@@ -420,6 +459,8 @@ class TopDown:
                 _draw_tv(screen, furniture_rect)
             elif name in ("Stolik", "Stol"):
                 _draw_brown_table(screen, furniture_rect)
+            elif name == "Biurko":
+                _draw_desk_cabinet(screen, furniture_rect)
             elif name == "Sofa":
                 _draw_sofa(screen, furniture_rect)
             else:
@@ -430,7 +471,7 @@ class TopDown:
                 pygame.draw.rect(screen, (220, 190, 130), furniture_rect, 3)
 
             label = self.small_font.render(name, True, (255, 255, 255))
-            if name in ("Telewizor", "Stolik", "Stol", "Sofa"):
+            if name in ("Telewizor", "Stolik", "Stol", "Sofa", "Biurko"):
                 label_rect = label.get_rect(midtop=(furniture_rect.centerx, furniture_rect.bottom + 2))
             else:
                 label_rect = label.get_rect(center=furniture_rect.center)
