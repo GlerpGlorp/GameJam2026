@@ -59,18 +59,44 @@ class TopDown:
         self.exit_door = pygame.Rect(SCREEN_WIDTH // 2 - 45, SCREEN_HEIGHT - 64, 90, 24)
 
     def enter_room(self, room_id):
-        """Called by the hallway when the player enters one of its four doors."""
-        if room_id in ROOMS:
-            self.room_id = room_id
-            bounds = ROOMS[room_id]["bounds"]
-            self.player.rect.center = bounds.center
+        """Enter a room at its hallway door, choosing a clear nearby spot."""
+        if room_id not in ROOMS:
+            return
+
+        self.room_id = room_id
+        room = ROOMS[room_id]
+        bounds = room["bounds"]
+        door_x = self.exit_door.centerx
+        # Put the player just inside the room, close enough to use E immediately.
+        door_y = self.exit_door.top - self.player.rect.height // 2 - 8
+
+        # Search nearby positions in case furniture is later placed by the doorway.
+        offsets = [(0, 0)]
+        for distance in (48, 80, 120, 160, 200):
+            offsets.extend([
+                (-distance, 0), (distance, 0),
+                (-distance, -48), (distance, -48),
+                (0, -distance),
+            ])
+
+        for offset_x, offset_y in offsets:
+            candidate = self.player.rect.copy()
+            candidate.center = (door_x + offset_x, door_y + offset_y)
+            if not bounds.contains(candidate):
+                continue
+            if any(candidate.colliderect(obstacle) for _name, obstacle in room["furniture"]):
+                continue
+            self.player.rect = candidate
+            return
+
+        # Fallback to room center if all door-adjacent positions are blocked.
+        self.player.rect.center = bounds.center
 
     def _at_exit(self):
         return self.player.rect.colliderect(self.exit_door.inflate(12, 12))
 
     def handle_event(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_e and self._at_exit():
-            # The hallway scene positions the player at the corridor center.
             return "side", "corridor"
         return None
 
@@ -111,7 +137,6 @@ class TopDown:
         pygame.draw.rect(screen, room["color"], room["bounds"])
         pygame.draw.rect(screen, (190, 185, 170), room["bounds"], 20)
 
-        # All rooms have exactly one door: the exit back to the hallway.
         pygame.draw.rect(screen, (139, 69, 19), self.exit_door)
         pygame.draw.rect(screen, (220, 180, 120), self.exit_door, 2)
 
