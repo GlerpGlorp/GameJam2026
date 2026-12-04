@@ -78,6 +78,21 @@ ROOMS = {
 }
 
 
+def _make_tv_texture(size):
+    """Create a small pixel-art TV texture for the living-room prop."""
+    texture = pygame.Surface((32, 24), pygame.SRCALPHA)
+    pygame.draw.rect(texture, (31, 31, 37), (1, 1, 30, 19))
+    pygame.draw.rect(texture, (112, 111, 117), (3, 3, 26, 15))
+    pygame.draw.rect(texture, (33, 38, 48), (5, 5, 22, 11))
+    # A simple colorful scene on the screen, rendered in crisp pixel blocks.
+    pygame.draw.rect(texture, (76, 112, 147), (6, 6, 20, 5))
+    pygame.draw.rect(texture, (78, 132, 81), (6, 11, 20, 4))
+    pygame.draw.rect(texture, (207, 183, 111), (17, 7, 4, 4))
+    pygame.draw.rect(texture, (44, 49, 58), (14, 20, 4, 2))
+    pygame.draw.rect(texture, (35, 36, 42), (10, 22, 12, 2))
+    return pygame.transform.scale(texture, size)
+
+
 class TopDown:
     """Top-down rooms with interactables, tasks, lights, and inventory."""
 
@@ -93,6 +108,7 @@ class TopDown:
         self.microwave_rect = pygame.Rect(470, 120, 105, 75)
         self.microwave_started_at = None
         self.microwave_duration_ms = 10_000
+        self.facing = (0, 1)
         self.toys = {
             "czerwony klocek": pygame.Rect(120, 300, 32, 32),
             "niebieski samochodzik": pygame.Rect(220, 430, 42, 24),
@@ -154,6 +170,9 @@ class TopDown:
             if event.key == pygame.K_f:
                 self.quest_state["flashlight_on"] = not self.quest_state["flashlight_on"]
             elif event.key == pygame.K_e:
+                # Handle the exit first: toy-room interactions must not swallow E.
+                if self._at_exit():
+                    return "side", self.room_id
                 if self._near_light_switch():
                     self.lights_on[self.room_id] = not self.lights_on[self.room_id]
                 elif self.room_id == "kitchen" and self._near_microwave():
@@ -171,8 +190,6 @@ class TopDown:
                         self.quest_state["toys_delivered"] = True
                 elif self.room_id == "study" and self._near_rect(self.office_inspect, 45):
                     self.quest_state["office_seen"] = True
-                elif self._at_exit():
-                    return "side", self.room_id
 
         if (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
                 and self.room_id == "kitchen" and self._near_microwave()
@@ -198,6 +215,14 @@ class TopDown:
         keys = pygame.key.get_pressed()
         dx = int(keys[pygame.K_d] or keys[pygame.K_RIGHT]) - int(keys[pygame.K_a] or keys[pygame.K_LEFT])
         dy = int(keys[pygame.K_s] or keys[pygame.K_DOWN]) - int(keys[pygame.K_w] or keys[pygame.K_UP])
+        if dx or dy:
+            # Keep the flashlight aimed in the most recently pressed movement direction.
+            if dx and dy:
+                self.facing = (dx, dy)
+            elif dx:
+                self.facing = (dx, 0)
+            else:
+                self.facing = (0, dy)
         room = ROOMS[self.room_id]
         walkable = room["bounds"].inflate(-WALL_THICKNESS * 2, -WALL_THICKNESS * 2)
         self._move_axis(dx * self.player.speed, "x", walkable, room["furniture"])
@@ -211,7 +236,8 @@ class TopDown:
         mask = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
         mask.fill((10, 10, 14))
         center = self.player.rect.center
-        radius = 260 if self.quest_state["flashlight_on"] else 38
+        flashlight_on = self.quest_state["flashlight_on"]
+        radius = 260 if flashlight_on else 38
         for current_radius in range(radius, 0, -4):
             brightness = 20 + int(235 * (1 - current_radius / radius))
             pygame.draw.circle(mask, (brightness, brightness, brightness), center, current_radius)
@@ -247,13 +273,15 @@ class TopDown:
         pygame.draw.rect(screen, (139, 69, 19), self.exit_door)
         pygame.draw.rect(screen, (220, 180, 120), self.exit_door, 2)
 
-        # Original placeholder furniture blocks.
         for name, furniture_rect in room["furniture"]:
-            color = (75, 55, 35)
-            if name == "Mikrofalowka":
-                color = (130, 135, 140)
-            pygame.draw.rect(screen, color, furniture_rect)
-            pygame.draw.rect(screen, (220, 190, 130), furniture_rect, 3)
+            if name == "Telewizor":
+                screen.blit(_make_tv_texture(furniture_rect.size), furniture_rect)
+            else:
+                color = (75, 55, 35)
+                if name == "Mikrofalowka":
+                    color = (130, 135, 140)
+                pygame.draw.rect(screen, color, furniture_rect)
+                pygame.draw.rect(screen, (220, 190, 130), furniture_rect, 3)
             label = self.small_font.render(name, True, (255, 255, 255))
             screen.blit(label, label.get_rect(center=furniture_rect.center))
 
@@ -308,7 +336,9 @@ class TopDown:
         if self.quest_state["flashlight_on"]:
             self._draw_key_icon(screen, SCREEN_WIDTH - 40, SCREEN_HEIGHT - 32)
 
-        if self._near_light_switch():
+        if self._at_exit():
+            prompt_text = "Nacisnij E, aby wrocic do korytarza"
+        elif self._near_light_switch():
             prompt_text = "E: wlacz swiatlo" if not self.lights_on[self.room_id] else "E: wylacz swiatlo"
         elif self.room_id == "kitchen" and self._near_microwave():
             if self.quest_state["meal_ready"]:
@@ -327,8 +357,6 @@ class TopDown:
                 prompt_text = "Zbierz 5 kolorowych zabawek i zanies do pudelka"
         elif self.room_id == "study" and self._near_rect(self.office_inspect, 45):
             prompt_text = "E: sprawdz biurko ojca"
-        elif self._at_exit():
-            prompt_text = "Nacisnij E, aby wrocic do korytarza"
         else:
             prompt_text = "F: latarka | Podejdz do wlacznika lub drzwi"
         prompt = self.small_font.render(prompt_text, True, (255, 255, 255))
