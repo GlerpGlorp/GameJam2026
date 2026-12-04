@@ -18,10 +18,21 @@ class SideView:
             "living_room": pygame.Rect(410, corridor_y, 100, door_height),
             "study": pygame.Rect(560, corridor_y, 100, door_height),
         }
+        self.labels = {
+            "kitchen": "KUCHNIA",
+            "bedroom": "SYPIALNIA",
+            "living_room": "SALON",
+            "study": "GABINET",
+        }
+
+    def enter_room(self, room_id):
+        """Return from an interior to a safe spot in the middle of the hall."""
+        if room_id == "corridor":
+            self.player.rect.center = (SCREEN_WIDTH // 2, self.floor.top - self.player.rect.height // 2)
 
     def _nearby_door(self):
         for room_id, door in self.doors.items():
-            if self.player.rect.colliderect(door.inflate(18, 0)):
+            if self.player.rect.colliderect(door):
                 return room_id
         return None
 
@@ -45,17 +56,10 @@ class SideView:
         pygame.draw.rect(screen, (65, 65, 65), (0, 160, SCREEN_WIDTH, 550))
         pygame.draw.rect(screen, (100, 100, 100), self.floor)
 
-        labels = {
-            "kitchen": "KUCHNIA",
-            "bedroom": "SYPIALNIA",
-            "living_room": "SALON",
-            "study": "GABINET",
-        }
-
         for room_id, door in self.doors.items():
             pygame.draw.rect(screen, (139, 69, 19), door)
             pygame.draw.rect(screen, (220, 180, 120), door, 4)
-            label = self.font.render(labels[room_id], True, (255, 255, 255))
+            label = self.font.render(self.labels[room_id], True, (255, 255, 255))
             screen.blit(label, label.get_rect(center=(door.centerx, door.top - 24)))
 
         self.player.draw(screen)
@@ -64,8 +68,8 @@ class SideView:
 
         room_id = self._nearby_door()
         if room_id:
-            prompt_text = f"Nacisnij E, aby wejsc: {labels[room_id]}"
+            prompt_text = f"Nacisnij E, aby wejsc: {self.labels[room_id]}"
         else:
-            prompt_text = "Podejdz do drzwi i nacisnij E"
+            prompt_text = "W korytarzu sa 4 drzwi - podejdz do jednych i nacisnij E"
         hint = self.font.render(prompt_text, True, (220, 220, 220))
         screen.blit(hint, (20, 60))
