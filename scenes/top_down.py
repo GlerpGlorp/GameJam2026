@@ -39,7 +39,6 @@ ROOMS = {
         "bounds": pygame.Rect(30, 70, 740, 660),
         "furniture": [
             ("Sofa", pygame.Rect(80, 540, 300, 90)),
-            # The table is rendered before the TV; the stand rests on its back edge.
             ("Stolik", pygame.Rect(580, 250, 170, 58)),
             ("Telewizor", pygame.Rect(610, 145, 110, 110)),
         ],
@@ -93,7 +92,6 @@ def _draw_tv(screen, rect):
     pygame.draw.circle(screen, (224, 193, 113),
                        (screen_rect.right - 17, screen_rect.y + 16), 5)
 
-    # A centered pedestal and two short feet sit on the tabletop.
     pygame.draw.rect(screen, (45, 45, 49),
                      (rect.centerx - 15, rect.bottom - 20, 30, 10))
     pygame.draw.rect(screen, (38, 38, 42),
@@ -104,7 +102,6 @@ def _draw_tv(screen, rect):
 
 def _draw_brown_table(screen, rect):
     """Draw a small detailed brown table using only simple shapes."""
-    # Legs sit behind the apron and tabletop.
     leg_width = 9
     leg_height = 26
     for leg_x in (rect.x + 13, rect.right - 13 - leg_width):
@@ -123,12 +120,63 @@ def _draw_brown_table(screen, rect):
     pygame.draw.rect(screen, (177, 112, 64), top.inflate(-6, -6), border_radius=3)
     pygame.draw.line(screen, (211, 154, 96),
                      (top.x + 7, top.y + 5), (top.right - 8, top.y + 5), 2)
-    # Subtle wood grain, kept inset so it reads as detail rather than stripes.
     pygame.draw.line(screen, (151, 91, 52),
                      (top.x + 18, top.y + 14), (top.right - 20, top.y + 14), 1)
     pygame.draw.line(screen, (151, 91, 52),
                      (top.x + 35, top.y + 21), (top.right - 32, top.y + 21), 1)
     pygame.draw.line(screen, (105, 60, 35), top.bottomleft, top.bottomright, 2)
+
+
+def _draw_sofa(screen, rect):
+    """Draw a pixel-art beige sofa inspired by the provided reference."""
+    # Dark offset silhouette gives the cushions and arms a crisp pixel-art outline.
+    pygame.draw.rect(screen, (47, 42, 37), rect.move(0, 5), border_radius=9)
+    pygame.draw.rect(screen, (106, 79, 57), rect, border_radius=9)
+
+    arm_width = max(24, rect.width // 8)
+    back_height = max(28, rect.height // 3)
+    seat_y = rect.y + back_height + 13
+    seat_height = rect.bottom - seat_y - 15
+
+    # Arms, with lighter inner faces.
+    pygame.draw.rect(screen, (164, 129, 96),
+                     (rect.x + 4, rect.y + 13, arm_width, rect.height - 23), border_radius=6)
+    pygame.draw.rect(screen, (164, 129, 96),
+                     (rect.right - arm_width - 4, rect.y + 13, arm_width, rect.height - 23),
+                     border_radius=6)
+    pygame.draw.line(screen, (207, 177, 139),
+                     (rect.x + 9, rect.y + 20), (rect.x + 9, rect.bottom - 21), 3)
+    pygame.draw.line(screen, (207, 177, 139),
+                     (rect.right - 10, rect.y + 20), (rect.right - 10, rect.bottom - 21), 3)
+
+    cushion_gap = 5
+    inner_left = rect.x + arm_width + 7
+    inner_width = rect.width - 2 * (arm_width + 7)
+    cushion_width = (inner_width - cushion_gap) // 2
+    cushion_height = max(25, back_height - 3)
+    for index in range(2):
+        cushion = pygame.Rect(inner_left + index * (cushion_width + cushion_gap),
+                              rect.y + 7, cushion_width, cushion_height)
+        pygame.draw.rect(screen, (185, 153, 119), cushion, border_radius=5)
+        pygame.draw.rect(screen, (218, 191, 157), cushion.inflate(-7, -7), border_radius=4)
+        pygame.draw.line(screen, (157, 125, 94),
+                         (cushion.x + 7, cushion.bottom - 5),
+                         (cushion.right - 7, cushion.bottom - 5), 2)
+
+    seat = pygame.Rect(inner_left, seat_y, inner_width, seat_height)
+    pygame.draw.rect(screen, (174, 139, 103), seat, border_radius=5)
+    pygame.draw.rect(screen, (198, 164, 127), seat.inflate(-5, -5), border_radius=4)
+    pygame.draw.line(screen, (151, 116, 84),
+                     (seat.x + 5, seat.y + 5), (seat.right - 5, seat.y + 5), 2)
+    pygame.draw.line(screen, (139, 105, 77),
+                     (rect.x + arm_width + 5, rect.bottom - 13),
+                     (rect.right - arm_width - 5, rect.bottom - 13), 3)
+
+    # Small dark feet peek out beneath the upholstery.
+    foot_width = max(10, rect.width // 16)
+    for foot_x in (rect.x + 20, rect.right - 20 - foot_width):
+        pygame.draw.rect(screen, (48, 47, 43),
+                         (foot_x, rect.bottom - 1, foot_width, 9))
 
 
 class TopDown:
@@ -161,7 +209,6 @@ class TopDown:
     def _position_room_objects(self):
         bounds = ROOMS[self.room_id]["bounds"]
         self.exit_door = pygame.Rect(bounds.centerx - 50, bounds.bottom - WALL_THICKNESS, 100, WALL_THICKNESS)
-        # Put the light switch just inside, beside the room exit.
         self.light_switch = pygame.Rect(self.exit_door.right + 10, self.exit_door.top - 55, 22, 32)
 
     def enter_room(self, room_id):
@@ -208,7 +255,6 @@ class TopDown:
             if event.key == pygame.K_f:
                 self.quest_state["flashlight_on"] = not self.quest_state["flashlight_on"]
             elif event.key == pygame.K_e:
-                # Handle the exit first: toy-room interactions must not swallow E.
                 if self._at_exit():
                     return "side", self.room_id
                 if self._near_light_switch():
@@ -254,7 +300,6 @@ class TopDown:
         dx = int(keys[pygame.K_d] or keys[pygame.K_RIGHT]) - int(keys[pygame.K_a] or keys[pygame.K_LEFT])
         dy = int(keys[pygame.K_s] or keys[pygame.K_DOWN]) - int(keys[pygame.K_w] or keys[pygame.K_UP])
         if dx or dy:
-            # Keep the flashlight aimed in the most recently pressed movement direction.
             if dx and dy:
                 self.facing = (dx, dy)
             elif dx:
@@ -314,8 +359,10 @@ class TopDown:
         for name, furniture_rect in room["furniture"]:
             if name == "Telewizor":
                 _draw_tv(screen, furniture_rect)
-            elif name == "Stolik" and self.room_id == "living_room":
+            elif name == "Stolik":
                 _draw_brown_table(screen, furniture_rect)
+            elif name == "Sofa":
+                _draw_sofa(screen, furniture_rect)
             else:
                 color = (75, 55, 35)
                 if name == "Mikrofalowka":
@@ -324,9 +371,7 @@ class TopDown:
                 pygame.draw.rect(screen, (220, 190, 130), furniture_rect, 3)
 
             label = self.small_font.render(name, True, (255, 255, 255))
-            if name == "Telewizor":
-                label_rect = label.get_rect(midtop=(furniture_rect.centerx, furniture_rect.bottom + 2))
-            elif name == "Stolik" and self.room_id == "living_room":
+            if name in ("Telewizor", "Stolik", "Sofa"):
                 label_rect = label.get_rect(midtop=(furniture_rect.centerx, furniture_rect.bottom + 2))
             else:
                 label_rect = label.get_rect(center=furniture_rect.center)
