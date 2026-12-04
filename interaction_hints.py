@@ -3,6 +3,7 @@ import types
 
 import pygame
 
+from scenes.side_view import FLOOR_TWO_ROOM_ORDER, ROOM_ORDER
 from scenes.top_down import ROOMS
 from settings import SCREEN_HEIGHT, SCREEN_WIDTH
 
@@ -76,6 +77,27 @@ def _draw_fuse_box(screen, rect, opened):
         pygame.draw.circle(screen, (235, 204, 100), (rect.right - 10, rect.centery), 3)
 
 
+def _side_interaction(side):
+    """Find hallway actions from the active floor's explicit room-to-door mapping."""
+    if side.stair_transition_started is not None:
+        return None
+    if side._near_light_switch():
+        return side.light_switches[side.floor_number]
+    if side._nearby_stairs():
+        return side.stairs
+
+    order = ROOM_ORDER if side.floor_number == 1 else FLOOR_TWO_ROOM_ORDER
+    for index, room_id in enumerate(order):
+        door = side.doors[ROOM_ORDER[index]]
+        if side.player.rect.colliderect(door.inflate(24, 0)):
+            if room_id == "brothers_room":
+                return door  # E leaves dinner or reports that the brother is asleep.
+            if side.floor_number == 1 and room_id == "study" and not side.study_unlocked:
+                return door  # E checks/unlocks the office door.
+            return door
+    return None
+
+
 def apply_interaction_hints_and_basement(side, top, quest_state):
     """Rename the living room to the basement and add interaction indicators."""
     basement = ROOMS["living_room"]
@@ -96,12 +118,11 @@ def apply_interaction_hints_and_basement(side, top, quest_state):
                 and self._near_rect(self.fuse_box_rect, 48)):
             self.quest_state["fuse_box_opened"] = True
             self.quest_state["dialogue"] = "Jest pusta?!?!?"
-            self.quest_state["dialogue_until"] = pygame.time.get_ticks() + 4500
+            self.quest_state["dialogue_until"] = pygame.time.get_ticks() + 5000
             return None
         return original_top_event(event)
 
     top.handle_event = types.MethodType(handle_top_event, top)
-
     original_top_draw = top.draw
 
     def draw_top_with_hints(self, screen):
@@ -119,13 +140,7 @@ def apply_interaction_hints_and_basement(side, top, quest_state):
 
     def draw_side_with_hints(self, screen):
         original_side_draw(screen)
-        if self._near_light_switch():
-            target = self.light_switches[self.floor_number]
-        elif self._nearby_stairs():
-            target = self.stairs
-        else:
-            room_id = self._nearby_door()
-            target = self.doors.get(room_id) if room_id else None
+        target = _side_interaction(self)
         if target is not None:
             shown = self._screen_rect(target)
             _draw_floating_e(screen, self.small_font, (shown.centerx, shown.top - 8))

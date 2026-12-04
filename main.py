@@ -7,6 +7,7 @@ from visual_enhancements import apply_visual_enhancements
 from room_details import apply_room_details
 from furniture_squares import apply_plain_furniture
 from interaction_hints import apply_interaction_hints_and_basement
+from dialogue_manager import DialogueManager
 
 
 class Game:
@@ -32,6 +33,7 @@ class Game:
             "family_photo_seen": False,
             "dialogue": "",
             "dialogue_until": 0,
+            "dialogue_queue": [],
         }
         side = SideView(self.quest_state)
         top = TopDown(self.quest_state)
@@ -40,6 +42,7 @@ class Game:
         apply_plain_furniture(top)
         apply_interaction_hints_and_basement(side, top, self.quest_state)
         self.scenes = {"side": side, "top": top}
+        self.dialogue_manager = DialogueManager(self.quest_state, self.scenes.values())
         self.current_scene_name = "side"
         self.current_scene = self.scenes[self.current_scene_name]
 
@@ -66,6 +69,7 @@ class Game:
 
     def update(self):
         self.current_scene.update()
+        self.dialogue_manager.update()
 
     def draw(self):
         self.current_scene.draw(self.screen)
