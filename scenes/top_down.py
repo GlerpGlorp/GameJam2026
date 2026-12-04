@@ -45,83 +45,44 @@ ROOMS = {
             ("Regal", pygame.Rect(100, 520, 220, 110)),
         ],
     },
-    "brother_room": {
-        "name": "Pokoj brata",
-        "color": (85, 105, 130),
-        "bounds": pygame.Rect(40, 40, 720, 720),
-        "furniture": [
-            ("Lozko", pygame.Rect(80, 110, 250, 170)),
-            ("Biurko", pygame.Rect(500, 100, 200, 90)),
-            ("Komputer", pygame.Rect(540, 70, 110, 30)),
-            ("Szafa", pygame.Rect(540, 430, 150, 220)),
-        ],
-    },
-    "my_room": {
-        "name": "Moj pokoj",
-        "color": (115, 90, 125),
-        "bounds": pygame.Rect(60, 50, 680, 700),
-        "furniture": [
-            ("Lozko", pygame.Rect(100, 430, 260, 180)),
-            ("Biurko", pygame.Rect(430, 100, 220, 100)),
-            ("Regał", pygame.Rect(100, 110, 100, 230)),
-            ("Komoda", pygame.Rect(500, 400, 150, 80)),
-        ],
-    },
-    "parents_room": {
-        "name": "Pokoj rodzicow",
-        "color": (115, 100, 85),
-        "bounds": pygame.Rect(30, 50, 740, 700),
-        "furniture": [
-            ("Lozko", pygame.Rect(100, 130, 300, 190)),
-            ("Szafa", pygame.Rect(550, 120, 160, 250)),
-            ("Komoda", pygame.Rect(510, 480, 190, 90)),
-            ("Stolik", pygame.Rect(110, 390, 100, 70)),
-        ],
-    },
-    "toilet": {
-        "name": "Toaleta",
-        "color": (90, 130, 145),
-        "bounds": pygame.Rect(220, 70, 360, 660),
-        "furniture": [
-            ("Toaleta", pygame.Rect(340, 140, 110, 140)),
-            ("Umywalka", pygame.Rect(260, 390, 120, 80)),
-            ("Szafka", pygame.Rect(420, 540, 110, 100)),
-        ],
-    },
 }
 
 WALL_THICKNESS = 20
+LIGHT_RADIUS = 190
 
 
 class TopDown:
-    """Interior room view. Each room has one exit back to the corridor."""
+    """Interior room view. Each room has an independent light and corridor exit."""
 
     def __init__(self):
         self.room_id = "kitchen"
         self.player = Player(380, 380, width=40, height=40)
         self.font = pygame.font.Font(None, 36)
         self.small_font = pygame.font.Font(None, 28)
+        self.lights_on = {room_id: True for room_id in ROOMS}
         self.exit_door = pygame.Rect(0, 0, 100, WALL_THICKNESS)
-        self._position_exit_door()
+        self.light_switch = pygame.Rect(0, 0, 28, 38)
+        self._position_room_objects()
 
-    def _position_exit_door(self):
+    def _position_room_objects(self):
         bounds = ROOMS[self.room_id]["bounds"]
         self.exit_door = pygame.Rect(
             bounds.centerx - 50, bounds.bottom - WALL_THICKNESS, 100, WALL_THICKNESS
         )
+        # Wall switch near the upper-left corner, clear of room furniture.
+        self.light_switch = pygame.Rect(bounds.left + 28, bounds.top + 28, 28, 38)
 
     def enter_room(self, room_id):
         if room_id not in ROOMS:
             return
 
         self.room_id = room_id
-        self._position_exit_door()
+        self._position_room_objects()
         room = ROOMS[room_id]
         walkable = room["bounds"].inflate(-WALL_THICKNESS * 2, -WALL_THICKNESS * 2)
         spawn_x = self.exit_door.centerx
         spawn_y = self.exit_door.top - self.player.rect.height // 2 - 12
 
-        # Start inside the doorway and choose another nearby clear spot if needed.
         offsets = [(0, 0)]
         for distance in (55, 90, 130, 175, 220):
             offsets.extend(((-distance, 0), (distance, 0), (0, -distance)))
@@ -137,9 +98,15 @@ class TopDown:
     def _at_exit(self):
         return self.player.rect.colliderect(self.exit_door.inflate(20, 42).move(0, -12))
 
+    def _near_light_switch(self):
+        return self.player.rect.colliderect(self.light_switch.inflate(48, 48))
+
     def handle_event(self, event):
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_e and self._at_exit():
-            return "side", self.room_id
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_e:
+            if self._near_light_switch():
+                self.lights_on[self.room_id] = not self.lights_on[self.room_id]
+            elif self._at_exit():
+                return "side", self.room_id
         return None
 
     def _move_axis(self, amount, axis, bounds, furniture):
@@ -168,6 +135,19 @@ class TopDown:
         self._move_axis(dx * self.player.speed, "x", walkable, room["furniture"])
         self._move_axis(dy * self.player.speed, "y", walkable, room["furniture"])
 
+    def _apply_darkness(self, screen):
+        """Dim the room while keeping a soft circle of visibility around the player."""
+        mask = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
+        mask.fill((34, 34, 34))
+        center = self.player.rect.center
+        center_x = max(-LIGHT_RADIUS, min(SCREEN_WIDTH + LIGHT_RADIUS, center[0]))
+        center_y = max(-LIGHT_RADIUS, min(SCREEN_HEIGHT + LIGHT_RADIUS, center[1]))
+        for radius in range(LIGHT_RADIUS, 0, -5):
+            brightness = 34 + int(215 * (1 - radius / LIGHT_RADIUS))
+            pygame.draw.circle(mask, (brightness, brightness, brightness),
+                               (center_x, center_y), radius)
+        screen.blit(mask, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+
     def draw(self, screen):
         room = ROOMS[self.room_id]
         screen.fill((25, 25, 25))
@@ -183,9 +163,22 @@ class TopDown:
             label = self.small_font.render(name, True, (255, 255, 255))
             screen.blit(label, label.get_rect(center=furniture_rect.center))
 
+        # Wall switch: green when the room light is on, red when off.
+        switch_color = (245, 220, 100) if self.lights_on[self.room_id] else (100, 65, 50)
+        pygame.draw.rect(screen, (35, 35, 35), self.light_switch.inflate(6, 6), border_radius=5)
+        pygame.draw.rect(screen, switch_color, self.light_switch, border_radius=4)
         self.player.draw(screen)
+
+        if not self.lights_on[self.room_id]:
+            self._apply_darkness(screen)
+
         title = self.font.render(room["name"], True, (255, 255, 255))
         screen.blit(title, (35, 32))
-        prompt_text = "Nacisnij E, aby wrocic do korytarza" if self._at_exit() else "Podejdz do drzwi i nacisnij E, aby wrocic"
+        if self._near_light_switch():
+            prompt_text = "E: wlacz swiatlo" if not self.lights_on[self.room_id] else "E: wylacz swiatlo"
+        elif self._at_exit():
+            prompt_text = "Nacisnij E, aby wrocic do korytarza"
+        else:
+            prompt_text = "Podejdz do wlacznika lub drzwi i nacisnij E"
         prompt = self.small_font.render(prompt_text, True, (255, 255, 255))
         screen.blit(prompt, (35, SCREEN_HEIGHT - 45))
