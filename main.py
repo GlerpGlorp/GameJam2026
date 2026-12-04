@@ -4,6 +4,7 @@ from scenes.side_view import SideView
 from scenes.top_down import TopDown
 from settings import FPS, SCREEN_HEIGHT, SCREEN_WIDTH
 from visual_enhancements import apply_visual_enhancements
+from room_details import apply_room_details
 
 
 class Game:
@@ -33,6 +34,7 @@ class Game:
         side = SideView(self.quest_state)
         top = TopDown(self.quest_state)
         apply_visual_enhancements(side, top)
+        apply_room_details(top)
         self.scenes = {"side": side, "top": top}
         self.current_scene_name = "side"
         self.current_scene = self.scenes[self.current_scene_name]
