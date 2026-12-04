@@ -6,7 +6,7 @@ from settings import FPS, SCREEN_HEIGHT, SCREEN_WIDTH
 
 
 class Game:
-    """Main coordinator for Pygame, scenes, and shared quest/inventory state."""
+    """Main coordinator for Pygame, scenes, shared quests, and inventory."""
 
     def __init__(self):
         pygame.init()
@@ -16,13 +16,17 @@ class Game:
         self.running = True
 
         self.quest_state = {
-            "meal_ready": False,
+            "meal_cooked": False,
+            "meal_ready": False,  # Plate is in the player's inventory.
             "meal_delivered": False,
             "toys_collected": set(),
             "toys_delivered": False,
             "office_seen": False,
             "bathroom_done": False,
             "flashlight_on": False,
+            "lights_out": False,
+            "dialogue": "",
+            "dialogue_until": 0,
         }
         self.scenes = {
             "side": SideView(self.quest_state),
@@ -34,7 +38,6 @@ class Game:
     def change_scene(self, scene_name, scene_argument=None):
         if scene_name not in self.scenes:
             return
-
         self.current_scene_name = scene_name
         self.current_scene = self.scenes[scene_name]
         if scene_argument is not None and hasattr(self.current_scene, "enter_room"):
@@ -47,11 +50,11 @@ class Game:
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 self.running = False
             else:
-                next_scene = self.current_scene.handle_event(event)
-                if isinstance(next_scene, tuple):
-                    self.change_scene(*next_scene)
-                elif next_scene:
-                    self.change_scene(next_scene)
+                result = self.current_scene.handle_event(event)
+                if isinstance(result, tuple):
+                    self.change_scene(*result)
+                elif result:
+                    self.change_scene(result)
 
     def update(self):
         self.current_scene.update()
