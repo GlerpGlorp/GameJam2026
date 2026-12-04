@@ -39,7 +39,7 @@ ROOMS = {
         "bounds": pygame.Rect(30, 70, 740, 660),
         "furniture": [
             ("Sofa", pygame.Rect(80, 540, 300, 90)),
-            # Draw the table before the TV so the TV can sit on its back edge.
+            # The table is rendered before the TV; the stand rests on its back edge.
             ("Stolik", pygame.Rect(580, 250, 170, 58)),
             ("Telewizor", pygame.Rect(610, 145, 110, 110)),
         ],
@@ -93,21 +93,42 @@ def _draw_tv(screen, rect):
     pygame.draw.circle(screen, (224, 193, 113),
                        (screen_rect.right - 17, screen_rect.y + 16), 5)
 
-    # Short feet touch the tabletop, making the TV visibly stand on the table.
-    pygame.draw.rect(screen, (40, 40, 45),
-                     (rect.x + 23, rect.bottom - 25, rect.width - 46, 14))
+    # A centered pedestal and two short feet sit on the tabletop.
+    pygame.draw.rect(screen, (45, 45, 49),
+                     (rect.centerx - 15, rect.bottom - 20, 30, 10))
+    pygame.draw.rect(screen, (38, 38, 42),
+                     (rect.x + 17, rect.bottom - 10, rect.width - 34, 8))
     pygame.draw.rect(screen, (190, 45, 40),
                      (rect.right - 12, rect.bottom - 20, 4, 4))
 
 
 def _draw_brown_table(screen, rect):
-    """Draw a simple brown half-rectangle tabletop with a shaded front edge."""
-    top = pygame.Rect(rect.x, rect.y, rect.width, rect.height - 17)
-    front = pygame.Rect(rect.x, top.bottom - 2, rect.width, 19)
-    pygame.draw.rect(screen, (139, 84, 45), front)
-    pygame.draw.rect(screen, (174, 112, 63), top)
-    pygame.draw.line(screen, (207, 151, 92), top.topleft, top.topright, 3)
-    pygame.draw.line(screen, (112, 64, 37), front.bottomleft, front.bottomright, 2)
+    """Draw a small detailed brown table using only simple shapes."""
+    # Legs sit behind the apron and tabletop.
+    leg_width = 9
+    leg_height = 26
+    for leg_x in (rect.x + 13, rect.right - 13 - leg_width):
+        pygame.draw.rect(screen, (91, 52, 31),
+                         (leg_x, rect.bottom - leg_height, leg_width, leg_height))
+        pygame.draw.line(screen, (190, 126, 74),
+                         (leg_x + 2, rect.bottom - leg_height + 2),
+                         (leg_x + 2, rect.bottom - 3), 2)
+
+    apron = pygame.Rect(rect.x + 7, rect.y + 25, rect.width - 14, 14)
+    pygame.draw.rect(screen, (119, 68, 39), apron, border_radius=2)
+    pygame.draw.line(screen, (83, 47, 29), apron.bottomleft, apron.bottomright, 2)
+
+    top = pygame.Rect(rect.x, rect.y, rect.width, 30)
+    pygame.draw.rect(screen, (133, 77, 43), top, border_radius=4)
+    pygame.draw.rect(screen, (177, 112, 64), top.inflate(-6, -6), border_radius=3)
+    pygame.draw.line(screen, (211, 154, 96),
+                     (top.x + 7, top.y + 5), (top.right - 8, top.y + 5), 2)
+    # Subtle wood grain, kept inset so it reads as detail rather than stripes.
+    pygame.draw.line(screen, (151, 91, 52),
+                     (top.x + 18, top.y + 14), (top.right - 20, top.y + 14), 1)
+    pygame.draw.line(screen, (151, 91, 52),
+                     (top.x + 35, top.y + 21), (top.right - 32, top.y + 21), 1)
+    pygame.draw.line(screen, (105, 60, 35), top.bottomleft, top.bottomright, 2)
 
 
 class TopDown:
