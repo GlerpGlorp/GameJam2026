@@ -5,6 +5,7 @@ import pygame
 
 DEFAULT_DIALOGUE_DURATION_MS = 1000
 MOTHER_DIALOGUE_DURATION_MS = 5000
+RING_SEQUENCE_DIALOGUE_DURATION_MS = 2500
 MOTHER_DIALOGUE_PREFIX = "Mama:"
 
 
@@ -74,14 +75,27 @@ class DialogueManager:
             return
 
         sequence = self.quest_state.setdefault("dialogue_sequence", [])
+        is_sequence_message = False
+        is_ring_sequence = False
         if self.pending:
             self.active_text = self.pending.pop(0)
         elif sequence:
+            if not self.quest_state.get("dialogue_sequence_slow_active", False):
+                self.quest_state["dialogue_sequence_slow_active"] = any(
+                    "*RING RING*" in text for text in sequence
+                )
+            is_sequence_message = True
+            is_ring_sequence = self.quest_state.get("dialogue_sequence_slow_active", False)
             self.active_text = sequence.pop(0)
+            if not sequence:
+                self.quest_state["dialogue_sequence_slow_active"] = False
         else:
             self.active_text = ""
+            self.quest_state["dialogue_sequence_slow_active"] = False
         duration = (MOTHER_DIALOGUE_DURATION_MS
                     if self.active_text.startswith(MOTHER_DIALOGUE_PREFIX)
+                    else RING_SEQUENCE_DIALOGUE_DURATION_MS
+                    if is_sequence_message and is_ring_sequence
                     else DEFAULT_DIALOGUE_DURATION_MS)
         self.active_until = now + duration if self.active_text else 0
         self.quest_state["dialogue"] = self.active_text
