@@ -87,7 +87,19 @@ def apply_brother_cutscene(side):
     original_draw = side.draw
 
     def draw_cutscene(self, screen):
-        original_draw(screen)
+        # Hide the roaming enemy during the phone dialogue sequence. The
+        # cutscene character appears when the dinner dialogue starts, avoiding
+        # an early spawn before the scene.
+        hide_roaming_enemy = quest_state.get("dialogue_sequence_slow_active", False)
+        black_man_was_active = getattr(self, "black_man_active", False)
+        if hide_roaming_enemy:
+            self.black_man_active = False
+        try:
+            original_draw(screen)
+        finally:
+            if hide_roaming_enemy:
+                self.black_man_active = black_man_was_active
+
         if not (quest_state.get("brother_cutscene_active", False)
                 or quest_state.get("brother_cutscene_impact", False)):
             return
