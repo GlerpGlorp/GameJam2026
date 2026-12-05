@@ -11,7 +11,7 @@ from settings import SCREEN_WIDTH
 TEXTURE_PATH = Path(__file__).parent / "textures free make no mistakes" / "Black_man.png"
 FLASHLIGHT_HALF_ANGLE = math.radians(38)
 CATCH_DISTANCE = 54
-SPAWN_DISTANCE = 320
+CHASE_SPEED = 2.4
 
 
 def apply_black_man(side):
@@ -20,50 +20,49 @@ def apply_black_man(side):
     if TEXTURE_PATH.is_file():
         image = pygame.image.load(str(TEXTURE_PATH)).convert_alpha()
         original_size = image.get_size()
-        scale = min(82 / max(1, original_size[0]), 124 / max(1, original_size[1]))
+        scale = min(92 / max(1, original_size[0]), 138 / max(1, original_size[1]))
         side.black_man_image = pygame.transform.smoothscale(
             image,
             (max(1, round(original_size[0] * scale)),
              max(1, round(original_size[1] * scale))),
         )
 
-    side.black_man_rect = pygame.Rect(0, 0, 82, 124)
+    side.black_man_rect = pygame.Rect(0, 0, 92, 138)
     side.black_man_active = False
     side.black_man_caught = False
     side.black_man_was_lit = False
     side.black_man_location = None
+    side.black_man_facing = 1
 
-    def place_near_player(self, preferred_location=None):
-        # Keep him inside the camera view: placing him at a distant corridor end
-        # made the encounter active but invisible for most of the game.
-        view_left = max(40, self.camera_x + 40)
-        view_right = min(WORLD_WIDTH - 40, self.camera_x + SCREEN_WIDTH - 40)
+    def place_at_corridor_edge(self, preferred_location=None):
+        """Place him at the left or right edge of the corridor."""
         player_x = self.player.rect.centerx
 
         if preferred_location == "left":
-            direction = -1
+            x = 40
+            location = "left"
         elif preferred_location == "right":
-            direction = 1
+            x = WORLD_WIDTH - 40
+            location = "right"
         else:
-            # Initially appear behind the direction the player is facing.
-            direction = -1 if self.facing[0] >= 0 else 1
+            # Spawn behind the player, at the nearest side of the corridor.
+            if player_x < WORLD_WIDTH // 2:
+                x = WORLD_WIDTH - 40
+                location = "right"
+            else:
+                x = 40
+                location = "left"
 
-        x = player_x + direction * SPAWN_DISTANCE
-        if x < view_left or x > view_right:
-            direction *= -1
-            x = player_x + direction * SPAWN_DISTANCE
-        x = max(view_left, min(view_right, x))
-
-        self.black_man_rect.size = (
-            self.black_man_image.get_size() if self.black_man_image else (82, 124)
-        )
+        size = self.black_man_image.get_size() if self.black_man_image else (92, 138)
+        self.black_man_rect.size = size
         self.black_man_rect.midbottom = (round(x), FLOOR_Y)
         hallway = pygame.Rect(0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP)
         self.black_man_rect.clamp_ip(hallway)
         self.black_man_rect.bottom = FLOOR_Y
-        self.black_man_location = "left" if x < player_x else "right"
+        self.black_man_location = location
+        self.black_man_facing = 1 if player_x > x else -1
 
-    side.place_black_man_near_player = types.MethodType(place_near_player, side)
+    side.place_black_man_near_player = types.MethodType(place_at_corridor_edge, side)
 
     def activate_black_man(self):
         self.place_black_man_near_player()
@@ -97,8 +96,7 @@ def apply_black_man(side):
         return dot >= math.cos(FLASHLIGHT_HALF_ANGLE)
 
     def relocate_black_man(self):
-        # He may teleport when caught in the flashlight beam, but remains in the
-        # visible corridor instead of vanishing at an off-screen endpoint.
+        # Move away from the flashlight edge, not remove the enemy or the encounter.
         other_location = "right" if self.black_man_location == "left" else "left"
         self.place_black_man_near_player(other_location)
 
@@ -106,11 +104,14 @@ def apply_black_man(side):
     side.relocate_black_man = types.MethodType(relocate_black_man, side)
 
     def draw_black_man(self, screen):
-        if not self.black_man_active or self.black_man_caught:
+        if not self.black_man_active:
             return
         enemy_rect = self.black_man_rect.move(-self.camera_x, 0)
         if self.black_man_image is not None:
-            screen.blit(self.black_man_image, enemy_rect)
+            image = self.black_man_image
+            if self.black_man_facing < 0:
+                image = pygame.transform.flip(image, True, False)
+            screen.blit(image, enemy_rect)
         else:
             pygame.draw.rect(screen, (8, 8, 12), enemy_rect)
 
@@ -126,7 +127,7 @@ def apply_black_man(side):
 
         original_update()
 
-        if not self.black_man_active or self.black_man_caught:
+        if not self.black_man_active:
             return
 
         lit = self.black_man_is_lit()
@@ -134,8 +135,17 @@ def apply_black_man(side):
             self.relocate_black_man()
         self.black_man_was_lit = lit
 
-        if abs(self.player.rect.centerx - self.black_man_rect.centerx) <= CATCH_DISTANCE:
-            self.black_man_caught = True
-            self.quest_state["black_man_caught"] = True
+        player_x = self.player.rect.centerx
+        enemy_x = self.black_man_rect.centerx
+        delta = player_x - enemy_x
+
+        if abs(delta) > 1:
+            direction = 1 if delta > 0 else -1
+            self.black_man_facing = direction
+            self.black_man_rect.x += round(direction * CHASE_SPEED)
+
+        hallway = pygame.Rect(0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP)
+        self.black_man_rect.clamp_ip(hallway)
+        self.black_man_rect.bottom = FLOOR_Y
 
     side.update = types.MethodType(update_with_black_man, side)
