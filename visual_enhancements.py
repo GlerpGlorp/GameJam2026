@@ -71,7 +71,10 @@ def _draw_phone(scene, screen, world_offset_x=0):
     pygame.draw.rect(phone, (105, 108, 112), phone.get_rect(), border_radius=2)
     pygame.draw.rect(phone, (175, 178, 181), phone.get_rect(), 1, border_radius=2)
     pygame.draw.line(phone, (220, 220, 215), (4, 3), (14, 3), 1)
-    rotated_phone = pygame.transform.rotate(phone, -math.degrees(math.atan2(fy, fx)))
+    # Turn the phone a quarter turn so its long edge faces the character.
+    rotated_phone = pygame.transform.rotate(
+        phone, -math.degrees(math.atan2(fy, fx)) + 90
+    )
     screen.blit(rotated_phone, rotated_phone.get_rect(center=center))
 
 
