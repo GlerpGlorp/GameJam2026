@@ -227,7 +227,10 @@ def apply_inventory_and_basement_lock(side, top, quest_state):
                         "Talerz jest pusty.Widać że był głodny",
                         "Tylko wejde na sekunde i go ostrzege przed brakiem światła...",
                         "*RING RING*",
-                        "o chyba telefon dzwoni z dołu powinienem najpierw odebrać i zobaczyć czy to nie nasi rodzice",
+                        "o, to rodzice!",
+                        "mama: hej, jak się trzymasz?",
+                        "dobrze, zrobiłem bratu kolację, ale wysiadły korki",
+                        "mama: co? przecież twój brat jest z nami...",
                     ]
                 return None
 
