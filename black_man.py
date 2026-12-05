@@ -70,6 +70,9 @@ def apply_black_man(side):
         self.black_man_rect.centerx = target_x
         self.black_man_rect.bottom = FLOOR_Y
 
+    side.black_man_is_lit = types.MethodType(black_man_is_lit, side)
+    side.teleport_black_man = types.MethodType(teleport_black_man, side)
+
     original_update = side.update
 
     def update_with_black_man(self):
