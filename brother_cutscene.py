@@ -6,14 +6,19 @@ from scenes.side_view import FLOOR_Y
 from settings import SCREEN_WIDTH
 
 
+CUTSCENE_DURATION_FALLBACK_MS = 2000
+
+
 def apply_brother_cutscene(side):
     """Draw and move a slow approaching character during the brother-door sequence."""
 
     quest_state = side.quest_state
     quest_state.setdefault("brother_cutscene_active", False)
+    quest_state.setdefault("brother_cutscene_impact", False)
 
     cutscene_rect = pygame.Rect(0, 0, side.player.rect.width * 3, side.player.rect.height * 3)
     cutscene_started = False
+    cutscene_start_x = 0
 
     original_handle_event = side.handle_event
 
@@ -32,10 +37,11 @@ def apply_brother_cutscene(side):
     original_update = side.update
 
     def update_cutscene(self):
-        nonlocal cutscene_started
+        nonlocal cutscene_started, cutscene_start_x
 
         active = quest_state.get("brother_cutscene_active", False)
-        if active:
+        impact = quest_state.get("brother_cutscene_impact", False)
+        if active or impact:
             if getattr(self, "black_man_active", False):
                 self.black_man_active = False
 
@@ -46,19 +52,30 @@ def apply_brother_cutscene(side):
                     self.camera_x + SCREEN_WIDTH - 35,
                     FLOOR_Y,
                 )
+                cutscene_start_x = cutscene_rect.centerx
                 cutscene_started = True
 
-            # Keep the player locked while the full ring-and-phone sequence plays.
+            # Keep the player locked while the dinner dialogue is on screen.
             player_before = self.player.rect.copy()
             original_update()
             self.player.rect = player_before
             self._update_camera()
 
-            delta = self.player.rect.centerx - cutscene_rect.centerx
-            if abs(delta) > 2:
-                direction = 1 if delta > 0 else -1
-                self.black_man_facing = direction
-                cutscene_rect.x += direction * 1
+            if impact:
+                cutscene_rect.centerx = self.player.rect.centerx
+                cutscene_rect.bottom = FLOOR_Y
+                cutscene_started = False
+                return
+
+            started_at = quest_state.get("brother_cutscene_started_at", pygame.time.get_ticks())
+            until = quest_state.get("dialogue_until", 0)
+            duration = max(1, until - started_at)
+            progress = min(1.0, max(0.0,
+                (pygame.time.get_ticks() - started_at) / duration))
+            target_x = self.player.rect.centerx
+            cutscene_rect.centerx = round(
+                cutscene_start_x + (target_x - cutscene_start_x) * progress
+            )
             cutscene_rect.bottom = FLOOR_Y
             return
 
@@ -71,7 +88,8 @@ def apply_brother_cutscene(side):
 
     def draw_cutscene(self, screen):
         original_draw(screen)
-        if not quest_state.get("brother_cutscene_active", False):
+        if not (quest_state.get("brother_cutscene_active", False)
+                or quest_state.get("brother_cutscene_impact", False)):
             return
 
         enemy_rect = cutscene_rect.move(-self.camera_x, 0)

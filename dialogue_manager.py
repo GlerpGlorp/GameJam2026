@@ -8,6 +8,7 @@ MOTHER_DIALOGUE_DURATION_MS = 5000
 RING_SEQUENCE_DIALOGUE_DURATION_MS = 2000
 MOTHER_DIALOGUE_PREFIX = "Mama:"
 RING_DIALOGUE_MARKER = "*RING RING*"
+BROTHER_DINNER_DIALOGUE = "dobrze, zrobiłem bratu kolację, ale wysiadły korki"
 
 
 class DialogueManager:
@@ -81,6 +82,7 @@ class DialogueManager:
 
     def update(self):
         now = pygame.time.get_ticks()
+        self.quest_state["brother_cutscene_impact"] = False
         delayed_dialogue = self.quest_state.get("delayed_dialogue")
         if delayed_dialogue and now >= delayed_dialogue["at"]:
             self.enqueue(delayed_dialogue["text"])
@@ -88,6 +90,12 @@ class DialogueManager:
 
         if self.active_text and now < self.active_until:
             return
+
+        if self.active_text == BROTHER_DINNER_DIALOGUE:
+            # The approaching character reaches the player on the exact frame
+            # this dialogue bubble expires.
+            self.quest_state["brother_cutscene_active"] = False
+            self.quest_state["brother_cutscene_impact"] = True
 
         # The opening lock lasts only while the intro bubble is active. The
         # ending ring event sets phone_locked_after_ring and keeps it locked.
@@ -108,8 +116,6 @@ class DialogueManager:
             is_sequence_message = True
             is_ring_sequence = self.quest_state.get("dialogue_sequence_slow_active", False)
             self.active_text = sequence.pop(0)
-            # Keep the ring-sequence flag through the last bubble; it is cleared
-            # once that bubble expires and the sequence has fully drained.
         else:
             self.active_text = ""
             self.quest_state["dialogue_sequence_slow_active"] = False
@@ -119,10 +125,9 @@ class DialogueManager:
             self._show_and_lock_phone()
             self.quest_state["phone_locked_after_ring"] = True
 
-        if RING_DIALOGUE_MARKER in self.active_text.upper():
-            # The cutscene starts on the first ring bubble and ends when the
-            # complete ring/phone dialogue sequence is drained.
+        if self.active_text == BROTHER_DINNER_DIALOGUE:
             self.quest_state["brother_cutscene_active"] = True
+            self.quest_state["brother_cutscene_started_at"] = now
 
         if self.active_text.startswith(MOTHER_DIALOGUE_PREFIX):
             self._show_and_lock_phone()

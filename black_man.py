@@ -16,7 +16,6 @@ CHASE_SPEED = 5.5
 
 def apply_black_man(side):
     """Spawn and control the pursuit character in the side-view corridor."""
-    # Scale relative to the player (40x60) so the enemy stays visibly about 3x larger.
     black_man_width = side.player.rect.width * 3
     black_man_height = side.player.rect.height * 3
 
@@ -40,6 +39,7 @@ def apply_black_man(side):
     side.black_man_was_lit = False
     side.black_man_location = None
     side.black_man_facing = 1
+    side.black_man_floor = side.floor_number
 
     def place_at_corridor_edge(self, preferred_location=None):
         """Place him at the left or right edge of the corridor."""
@@ -68,10 +68,24 @@ def apply_black_man(side):
         self.black_man_location = location
         self.black_man_facing = 1 if player_x > x else -1
 
+    def place_visible_on_current_floor(self):
+        """Spawn within the camera view so a floor change doesn't hide him off-screen."""
+        size = self.black_man_image.get_size() if self.black_man_image else (black_man_width, black_man_height)
+        self.black_man_rect.size = size
+        direction = 1 if self.player.rect.centerx < WORLD_WIDTH // 2 else -1
+        offset = min(SCREEN_WIDTH * 0.7, WORLD_WIDTH // 3)
+        spawn_x = self.player.rect.centerx + direction * offset
+        spawn_x = max(50, min(WORLD_WIDTH - 50, spawn_x))
+        self.black_man_rect.midbottom = (round(spawn_x), FLOOR_Y)
+        self.black_man_location = "right" if direction > 0 else "left"
+        self.black_man_facing = -1 if direction > 0 else 1
+        self.black_man_floor = self.floor_number
+
     side.place_black_man_near_player = types.MethodType(place_at_corridor_edge, side)
+    side.place_black_man_visible_on_floor = types.MethodType(place_visible_on_current_floor, side)
 
     def activate_black_man(self):
-        self.place_black_man_near_player()
+        self.place_black_man_visible_on_floor()
         self.black_man_active = True
         self.black_man_caught = False
         self.black_man_was_lit = False
@@ -130,10 +144,17 @@ def apply_black_man(side):
             self.quest_state["black_man_pending"] = False
             self.quest_state["black_man_appeared"] = True
 
+        previous_floor = self.floor_number
         original_update()
 
         if not self.black_man_active:
             return
+
+        if self.floor_number != previous_floor:
+            # Carry the encounter to the new corridor level and make the
+            # character immediately visible there instead of leaving him on
+            # the previous floor or far outside the camera.
+            self.place_black_man_visible_on_floor()
 
         lit = self.black_man_is_lit()
         if lit and not self.black_man_was_lit:
