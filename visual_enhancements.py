@@ -6,11 +6,13 @@ from settings import SCREEN_HEIGHT, SCREEN_WIDTH
 
 
 def _paint_player_aura(scene, screen, world_offset_x=0):
-    """Draw a soft local aura around the player in both darkness modes."""
+    """Draw a soft local aura and a long, fading flashlight beam."""
     overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
     overlay.fill((18, 18, 23))
     center = (scene.player.rect.centerx - world_offset_x, scene.player.rect.centery)
 
+    # Keep a little ambient light around the character, even while the phone
+    # light is flickering.
     pygame.draw.circle(overlay, (92, 92, 98), center, 68)
 
     if scene.quest_state.get("flashlight_on", False):
@@ -20,18 +22,30 @@ def _paint_player_aura(scene, screen, world_offset_x=0):
         if not flicker:
             fx, fy = getattr(scene, "facing", (1, 0))
             angle = math.atan2(fy, fx)
-            beam_length = 310
-            half_angle = math.radians(31)
+            half_angle = math.radians(38)
+            beam_length = math.hypot(SCREEN_WIDTH, SCREEN_HEIGHT)
+            old_clip = overlay.get_clip()
 
-            for radius in range(beam_length, 0, -5):
+            # Top-down rooms are smaller than the screen's diagonal. Clip the
+            # beam to the room, so it reaches the walls but never leaks beyond.
+            if hasattr(scene, "room_id"):
+                from scenes.top_down import ROOMS
+                room_bounds = ROOMS[scene.room_id]["bounds"]
+                overlay.set_clip(room_bounds.clip(overlay.get_rect()))
+
+            # Painting increasingly bright, nested wedges makes illumination
+            # strongest at the player and fade smoothly toward the room edge.
+            for radius in range(int(beam_length), 0, -8):
                 fade = radius / beam_length
-                brightness = max(28, int(255 * (1.0 - 0.82 * fade)))
+                brightness = max(28, int(255 * (1.0 - 0.88 * fade)))
                 left = (center[0] + math.cos(angle - half_angle) * radius,
                         center[1] + math.sin(angle - half_angle) * radius)
                 right = (center[0] + math.cos(angle + half_angle) * radius,
                          center[1] + math.sin(angle + half_angle) * radius)
                 pygame.draw.polygon(overlay, (brightness,) * 3,
                                     (center, left, right))
+
+            overlay.set_clip(old_clip)
 
     screen.blit(overlay, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
 
@@ -114,9 +128,13 @@ def apply_visual_enhancements(side, top):
     ]
 
     side._draw_rain_windows = types.MethodType(_rain_windows, side)
-    side._apply_darkness = types.MethodType(
+    side_darkness = types.MethodType(
         lambda self, screen: _paint_player_aura(self, screen, self.camera_x), side
     )
+    # SideView.draw calls _draw_darkness directly; set both names so the aura
+    # is used regardless of which darkness hook a scene calls.
+    side._draw_darkness = side_darkness
+    side._apply_darkness = side_darkness
 
     top.player.rect.size = (68, 68)
     top.player.speed = 7
