@@ -7,6 +7,7 @@ DEFAULT_DIALOGUE_DURATION_MS = 1000
 MOTHER_DIALOGUE_DURATION_MS = 5000
 RING_SEQUENCE_DIALOGUE_DURATION_MS = 2000
 MOTHER_DIALOGUE_PREFIX = "Mama:"
+RING_DIALOGUE_MARKER = "*RING RING*"
 
 
 class DialogueManager:
@@ -41,6 +42,12 @@ class DialogueManager:
         original = getattr(scene, method_name)
 
         def wrapped(_scene, *args, **kwargs):
+            if method_name == "handle_event" and args:
+                event = args[0]
+                if (event.type == pygame.KEYDOWN and event.key == pygame.K_f
+                        and self.quest_state.get("phone_locked", False)):
+                    return None
+
             previous_text = self.quest_state.get("dialogue", "")
             previous_until = self.quest_state.get("dialogue_until", 0)
             player_rect = getattr(getattr(scene, "player", None), "rect", None)
@@ -66,6 +73,12 @@ class DialogueManager:
 
         setattr(scene, method_name, types.MethodType(wrapped, scene))
 
+    def _show_and_lock_phone(self):
+        """Put the phone in the player's hand and prevent toggling it away."""
+        self.quest_state["hand_item"] = "flashlight"
+        self.quest_state["flashlight_on"] = True
+        self.quest_state["phone_locked"] = True
+
     def update(self):
         now = pygame.time.get_ticks()
         delayed_dialogue = self.quest_state.get("delayed_dialogue")
@@ -76,6 +89,12 @@ class DialogueManager:
         if self.active_text and now < self.active_until:
             return
 
+        # The opening lock lasts only while the intro bubble is active. The
+        # ending ring event sets phone_locked_after_ring and keeps it locked.
+        if (self.active_text.startswith(MOTHER_DIALOGUE_PREFIX)
+                and not self.quest_state.get("phone_locked_after_ring", False)):
+            self.quest_state["phone_locked"] = False
+
         sequence = self.quest_state.setdefault("dialogue_sequence", [])
         is_sequence_message = False
         is_ring_sequence = False
@@ -84,7 +103,7 @@ class DialogueManager:
         elif sequence:
             if not self.quest_state.get("dialogue_sequence_slow_active", False):
                 self.quest_state["dialogue_sequence_slow_active"] = any(
-                    "*RING RING*" in text for text in sequence
+                    RING_DIALOGUE_MARKER in text.upper() for text in sequence
                 )
             is_sequence_message = True
             is_ring_sequence = self.quest_state.get("dialogue_sequence_slow_active", False)
@@ -94,6 +113,14 @@ class DialogueManager:
         else:
             self.active_text = ""
             self.quest_state["dialogue_sequence_slow_active"] = False
+
+        if RING_DIALOGUE_MARKER in self.active_text.upper():
+            self._show_and_lock_phone()
+            self.quest_state["phone_locked_after_ring"] = True
+
+        if self.active_text.startswith(MOTHER_DIALOGUE_PREFIX):
+            self._show_and_lock_phone()
+
         duration = (RING_SEQUENCE_DIALOGUE_DURATION_MS
                     if is_sequence_message and is_ring_sequence
                     else MOTHER_DIALOGUE_DURATION_MS
