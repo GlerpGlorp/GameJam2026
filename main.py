@@ -43,6 +43,7 @@ class Game:
             "dialogue_queue": [],
             "black_man_pending": False,
             "black_man_appeared": False,
+            "black_man_caught": False,
         }
         side = SideView(self.quest_state)
         top = TopDown(self.quest_state)
@@ -51,7 +52,7 @@ class Game:
         apply_plain_furniture(top)
         apply_interaction_hints_and_basement(side, top, self.quest_state)
         apply_inventory_and_basement_lock(side, top, self.quest_state)
-        apply_black_man(top)
+        apply_black_man(side)
         self.scenes = {"side": side, "top": top}
         self.dialogue_manager = DialogueManager(self.quest_state, self.scenes.values())
         side._draw_dialogue = lambda _screen: None
@@ -69,8 +70,7 @@ class Game:
         if scene_name not in self.scenes:
             return
         if (self.current_scene_name == "top" and scene_name == "side"
-                and getattr(self.current_scene, "room_id", None) == "living_room"
-                and self.quest_state.get("basement_unlocked", False)):
+                and getattr(self.current_scene, "room_id", None) == "living_room"):
             self.quest_state["black_man_pending"] = True
         self.current_scene_name = scene_name
         self.current_scene = self.scenes[scene_name]
@@ -91,8 +91,6 @@ class Game:
                     self.change_scene(result)
 
     def update(self):
-        # Activate/expire dialogue before scene update, so movement is locked for
-        # the complete five-second display interval (including the first frame).
         self.dialogue_manager.update()
         self.current_scene.update()
 
