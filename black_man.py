@@ -11,7 +11,8 @@ from settings import SCREEN_WIDTH
 TEXTURE_PATH = Path(__file__).parent / "textures free make no mistakes" / "Black_man.png"
 FLASHLIGHT_HALF_ANGLE = math.radians(38)
 CATCH_DISTANCE = 54
-CHASE_SPEED = 2.4
+CHASE_SPEED = 5.5
+BLACK_MAN_SIZE = (120, 180)
 
 
 def apply_black_man(side):
@@ -20,14 +21,17 @@ def apply_black_man(side):
     if TEXTURE_PATH.is_file():
         image = pygame.image.load(str(TEXTURE_PATH)).convert_alpha()
         original_size = image.get_size()
-        scale = min(92 / max(1, original_size[0]), 138 / max(1, original_size[1]))
+        scale = min(
+            BLACK_MAN_SIZE[0] / max(1, original_size[0]),
+            BLACK_MAN_SIZE[1] / max(1, original_size[1]),
+        )
         side.black_man_image = pygame.transform.smoothscale(
             image,
             (max(1, round(original_size[0] * scale)),
              max(1, round(original_size[1] * scale))),
         )
 
-    side.black_man_rect = pygame.Rect(0, 0, 92, 138)
+    side.black_man_rect = pygame.Rect(0, 0, *BLACK_MAN_SIZE)
     side.black_man_active = False
     side.black_man_caught = False
     side.black_man_was_lit = False
@@ -53,7 +57,7 @@ def apply_black_man(side):
                 x = 40
                 location = "left"
 
-        size = self.black_man_image.get_size() if self.black_man_image else (92, 138)
+        size = self.black_man_image.get_size() if self.black_man_image else BLACK_MAN_SIZE
         self.black_man_rect.size = size
         self.black_man_rect.midbottom = (round(x), FLOOR_Y)
         hallway = pygame.Rect(0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP)
@@ -109,7 +113,8 @@ def apply_black_man(side):
         enemy_rect = self.black_man_rect.move(-self.camera_x, 0)
         if self.black_man_image is not None:
             image = self.black_man_image
-            if self.black_man_facing < 0:
+            # The source texture faces left, so flip it when moving right.
+            if self.black_man_facing > 0:
                 image = pygame.transform.flip(image, True, False)
             screen.blit(image, enemy_rect)
         else:
