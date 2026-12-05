@@ -10,6 +10,7 @@ from interaction_hints import apply_interaction_hints_and_basement
 from inventory_features import apply_inventory_and_basement_lock
 from dialogue_manager import DialogueManager
 from black_man import apply_black_man
+from brother_cutscene import apply_brother_cutscene
 
 
 class Game:
@@ -44,6 +45,7 @@ class Game:
             "black_man_pending": False,
             "black_man_appeared": False,
             "black_man_caught": False,
+            "brother_cutscene_active": False,
         }
         side = SideView(self.quest_state)
         top = TopDown(self.quest_state)
@@ -53,6 +55,7 @@ class Game:
         apply_interaction_hints_and_basement(side, top, self.quest_state)
         apply_inventory_and_basement_lock(side, top, self.quest_state)
         apply_black_man(side)
+        apply_brother_cutscene(side)
         self.scenes = {"side": side, "top": top}
         self.dialogue_manager = DialogueManager(self.quest_state, self.scenes.values())
         side._draw_dialogue = lambda _screen: None
