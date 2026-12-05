@@ -50,6 +50,31 @@ def _paint_player_aura(scene, screen, world_offset_x=0):
     screen.blit(overlay, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
 
 
+def _draw_phone(scene, screen, world_offset_x=0):
+    """Draw a small gray phone in front of the player when its flashlight is on."""
+    if not scene.quest_state.get("flashlight_on", False):
+        return
+
+    fx, fy = getattr(scene, "facing", (1, 0))
+    length = math.hypot(fx, fy)
+    if not length:
+        fx, fy, length = 1, 0, 1
+    fx, fy = fx / length, fy / length
+
+    player_rect = scene.player.rect
+    # Offset past the character's edge in the direction they are facing.
+    edge_distance = (abs(fx) * player_rect.width + abs(fy) * player_rect.height) / 2
+    center = (round(player_rect.centerx - world_offset_x + fx * (edge_distance + 8)),
+              round(player_rect.centery + fy * (edge_distance + 8)))
+
+    phone = pygame.Surface((18, 10), pygame.SRCALPHA)
+    pygame.draw.rect(phone, (105, 108, 112), phone.get_rect(), border_radius=2)
+    pygame.draw.rect(phone, (175, 178, 181), phone.get_rect(), 1, border_radius=2)
+    pygame.draw.line(phone, (220, 220, 215), (4, 3), (14, 3), 1)
+    rotated_phone = pygame.transform.rotate(phone, -math.degrees(math.atan2(fy, fx)))
+    screen.blit(rotated_phone, rotated_phone.get_rect(center=center))
+
+
 def _trim_sprite_to_visible_pixels(sprite):
     """Trim a cropped spritesheet tile to its largest visible sprite component."""
     mask = pygame.mask.from_surface(sprite, 1)
@@ -136,6 +161,15 @@ def apply_visual_enhancements(side, top):
     side._draw_darkness = side_darkness
     side._apply_darkness = side_darkness
 
+    # Draw the phone after each scene, including when the room lighting is on.
+    original_side_draw = side.draw
+
+    def draw_side_with_phone(self, screen):
+        original_side_draw(screen)
+        _draw_phone(self, screen, self.camera_x)
+
+    side.draw = types.MethodType(draw_side_with_phone, side)
+
     top.player.rect.size = (68, 68)
     top.player.speed = 7
 
@@ -192,4 +226,12 @@ def apply_visual_enhancements(side, top):
     top._draw_darkness = types.MethodType(
         lambda self, screen: _paint_player_aura(self, screen), top
     )
+
+    original_top_draw = top.draw
+
+    def draw_top_with_phone(self, screen):
+        original_top_draw(screen)
+        _draw_phone(self, screen)
+
+    top.draw = types.MethodType(draw_top_with_phone, top)
     top._position_room_objects()
