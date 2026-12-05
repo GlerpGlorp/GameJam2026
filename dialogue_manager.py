@@ -5,12 +5,12 @@ import pygame
 
 DEFAULT_DIALOGUE_DURATION_MS = 1000
 MOTHER_DIALOGUE_DURATION_MS = 5000
-RING_SEQUENCE_DIALOGUE_DURATION_MS = 2500
+RING_SEQUENCE_DIALOGUE_DURATION_MS = 2000
 MOTHER_DIALOGUE_PREFIX = "Mama:"
 
 
 class DialogueManager:
-    """Queue scene dialogue; only the opening mother's speech pauses movement."""
+    """Queue scene dialogue and pause movement for opening and phone dialogues."""
 
     def __init__(self, quest_state, scenes):
         self.quest_state = quest_state
@@ -26,9 +26,11 @@ class DialogueManager:
 
     @property
     def is_blocking(self):
-        """Pause movement only for the mother's five-second opening speech."""
-        return (self.active_text.startswith(MOTHER_DIALOGUE_PREFIX)
-                and pygame.time.get_ticks() < self.active_until)
+        """Pause movement during the opening speech and the complete phone sequence."""
+        now = pygame.time.get_ticks()
+        opening_speech = self.active_text.startswith(MOTHER_DIALOGUE_PREFIX)
+        phone_sequence = self.quest_state.get("dialogue_sequence_slow_active", False)
+        return (opening_speech or phone_sequence) and now < self.active_until
 
     def enqueue(self, text):
         """Add a dialogue message to the global queue."""
@@ -43,12 +45,12 @@ class DialogueManager:
             previous_until = self.quest_state.get("dialogue_until", 0)
             player_rect = getattr(getattr(scene, "player", None), "rect", None)
             position_before_update = player_rect.copy() if method_name == "update" and player_rect else None
-            was_mother_speech_blocking = method_name == "update" and self.is_blocking
+            was_dialogue_blocking = method_name == "update" and self.is_blocking
 
             result = original(*args, **kwargs)
 
-            # The opening speech keeps the player still; other dialogue doesn't pause movement.
-            if was_mother_speech_blocking and position_before_update is not None:
+            # Keep the player still for the full duration of blocking dialogue.
+            if was_dialogue_blocking and position_before_update is not None:
                 scene.player.rect = position_before_update
                 update_camera = getattr(scene, "_update_camera", None)
                 if update_camera is not None:
@@ -87,15 +89,15 @@ class DialogueManager:
             is_sequence_message = True
             is_ring_sequence = self.quest_state.get("dialogue_sequence_slow_active", False)
             self.active_text = sequence.pop(0)
-            if not sequence:
-                self.quest_state["dialogue_sequence_slow_active"] = False
+            # Keep the ring-sequence flag through the last bubble; it is cleared
+            # once that bubble expires and the sequence has fully drained.
         else:
             self.active_text = ""
             self.quest_state["dialogue_sequence_slow_active"] = False
-        duration = (MOTHER_DIALOGUE_DURATION_MS
-                    if self.active_text.startswith(MOTHER_DIALOGUE_PREFIX)
-                    else RING_SEQUENCE_DIALOGUE_DURATION_MS
+        duration = (RING_SEQUENCE_DIALOGUE_DURATION_MS
                     if is_sequence_message and is_ring_sequence
+                    else MOTHER_DIALOGUE_DURATION_MS
+                    if self.active_text.startswith(MOTHER_DIALOGUE_PREFIX)
                     else DEFAULT_DIALOGUE_DURATION_MS)
         self.active_until = now + duration if self.active_text else 0
         self.quest_state["dialogue"] = self.active_text
