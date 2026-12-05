@@ -5,12 +5,14 @@ import types
 import pygame
 
 from scenes.side_view import CORRIDOR_TOP, FLOOR_Y, WORLD_WIDTH
+from settings import SCREEN_WIDTH
 
 
 TEXTURE_PATH = Path(__file__).parent / "textures free make no mistakes" / "Black_man.png"
 FLASHLIGHT_HALF_ANGLE = math.radians(38)
-TELEPORT_OFFSET = 420
 CATCH_DISTANCE = 54
+LEFT_END = 220
+RIGHT_END = WORLD_WIDTH - 220
 
 
 def apply_black_man(side):
@@ -30,17 +32,44 @@ def apply_black_man(side):
     side.black_man_active = False
     side.black_man_caught = False
     side.black_man_was_lit = False
+    side.black_man_location = None
 
-    def activate_black_man(self):
-        if self.floor_number == 1:
-            x = self.doors["living_room"].centerx
-        else:
-            x = self.player.rect.centerx
+    def place_at_end(self, location):
+        location = "left" if location == "left" else "right"
+        x = LEFT_END if location == "left" else RIGHT_END
         self.black_man_rect.size = self.black_man_image.get_size() if self.black_man_image else (82, 124)
         self.black_man_rect.midbottom = (x, FLOOR_Y)
+        self.black_man_location = location
+
         hallway = pygame.Rect(0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP)
         self.black_man_rect.clamp_ip(hallway)
         self.black_man_rect.bottom = FLOOR_Y
+
+    side.place_black_man_at_end = types.MethodType(place_at_end, side)
+
+    def end_is_visible(self, location):
+        x = LEFT_END if location == "left" else RIGHT_END
+        visible_left = self.camera_x
+        visible_right = self.camera_x + SCREEN_WIDTH
+        margin = 40
+        return visible_left - margin <= x <= visible_right + margin
+
+    side.black_man_end_is_visible = types.MethodType(end_is_visible, side)
+
+    def activate_black_man(self):
+        player_x = self.player.rect.centerx
+        if abs(player_x - LEFT_END) >= abs(player_x - RIGHT_END):
+            initial_location = "left"
+        else:
+            initial_location = "right"
+
+        # Do not place him on a corridor end currently visible to the player.
+        if self.black_man_end_is_visible(initial_location):
+            initial_location = "right" if initial_location == "left" else "left"
+        if self.black_man_end_is_visible(initial_location):
+            initial_location = "right" if abs(player_x - RIGHT_END) >= abs(player_x - LEFT_END) else "left"
+
+        self.place_black_man_at_end(initial_location)
         self.black_man_active = True
         self.black_man_caught = False
         self.black_man_was_lit = False
@@ -56,22 +85,31 @@ def apply_black_man(side):
             return False
 
         dx = self.black_man_rect.centerx - self.player.rect.centerx
-        distance = abs(dx)
-        if distance == 0 or distance > 520:
+        dy = self.black_man_rect.centery - self.player.rect.centery
+        distance = math.hypot(dx, dy)
+        if distance == 0:
+            return True
+        if distance > 520:
             return False
-        return dx * self.facing[0] > 0
 
-    def teleport_black_man(self):
-        player_x = self.player.rect.centerx
-        target_x = player_x - TELEPORT_OFFSET if self.black_man_rect.centerx >= player_x else player_x + TELEPORT_OFFSET
-        hallway = pygame.Rect(0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP)
-        target_x = max(hallway.left + self.black_man_rect.width // 2,
-                       min(hallway.right - self.black_man_rect.width // 2, target_x))
-        self.black_man_rect.centerx = target_x
-        self.black_man_rect.bottom = FLOOR_Y
+        fx, fy = self.facing
+        facing_length = math.hypot(fx, fy)
+        if facing_length == 0:
+            return False
+        dot = (dx * fx + dy * fy) / (distance * facing_length)
+        return dot >= math.cos(FLASHLIGHT_HALF_ANGLE)
+
+    def relocate_black_man(self):
+        other_location = "right" if self.black_man_location == "left" else "left"
+
+        # If the alternate end is visible, he stays at the current end.
+        if self.black_man_end_is_visible(other_location):
+            return
+
+        self.place_black_man_at_end(other_location)
 
     side.black_man_is_lit = types.MethodType(black_man_is_lit, side)
-    side.teleport_black_man = types.MethodType(teleport_black_man, side)
+    side.relocate_black_man = types.MethodType(relocate_black_man, side)
 
     original_update = side.update
 
@@ -82,24 +120,17 @@ def apply_black_man(side):
             self.quest_state["black_man_appeared"] = True
 
         original_update()
+
         if not self.black_man_active or self.black_man_caught:
             return
 
         lit = self.black_man_is_lit()
         if lit and not self.black_man_was_lit:
-            self.teleport_black_man()
+            self.relocate_black_man()
         self.black_man_was_lit = lit
 
-        distance = self.player.rect.centerx - self.black_man_rect.centerx
-        if abs(distance) <= CATCH_DISTANCE:
+        if abs(self.player.rect.centerx - self.black_man_rect.centerx) <= CATCH_DISTANCE:
             self.black_man_caught = True
-            return
-
-        direction = 1 if distance > 0 else -1
-        self.black_man_rect.x += direction * self.player.speed
-        hallway = pygame.Rect(0, CORRIDOR_TOP, WORLD_WIDTH, FLOOR_Y - CORRIDOR_TOP)
-        self.black_man_rect.clamp_ip(hallway)
-        self.black_man_rect.bottom = FLOOR_Y
 
     side.update = types.MethodType(update_with_black_man, side)
 
