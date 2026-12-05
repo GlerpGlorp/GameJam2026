@@ -18,8 +18,11 @@ def apply_brother_cutscene(side):
     original_handle_event = side.handle_event
 
     def handle_event_without_stairs(self, event):
+        # Block stairs and room interactions while the brother-phone sequence
+        # is running, including the first bubbles before *RING RING*.
         if (event.type == pygame.KEYDOWN
-                and event.key == pygame.K_e
+                and event.key in (pygame.K_e, pygame.K_a, pygame.K_d,
+                                  pygame.K_LEFT, pygame.K_RIGHT)
                 and quest_state.get("dialogue_sequence_slow_active", False)):
             return None
         return original_handle_event(event)

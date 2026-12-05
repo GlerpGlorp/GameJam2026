@@ -113,10 +113,16 @@ class DialogueManager:
         else:
             self.active_text = ""
             self.quest_state["dialogue_sequence_slow_active"] = False
+            self.quest_state["brother_cutscene_active"] = False
 
         if RING_DIALOGUE_MARKER in self.active_text.upper():
             self._show_and_lock_phone()
             self.quest_state["phone_locked_after_ring"] = True
+
+        if RING_DIALOGUE_MARKER in self.active_text.upper():
+            # The cutscene starts on the first ring bubble and ends when the
+            # complete ring/phone dialogue sequence is drained.
+            self.quest_state["brother_cutscene_active"] = True
 
         if self.active_text.startswith(MOTHER_DIALOGUE_PREFIX):
             self._show_and_lock_phone()
