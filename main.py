@@ -9,6 +9,7 @@ from furniture_squares import apply_plain_furniture
 from interaction_hints import apply_interaction_hints_and_basement
 from inventory_features import apply_inventory_and_basement_lock
 from dialogue_manager import DialogueManager
+from black_man import apply_black_man
 
 
 class Game:
@@ -40,6 +41,8 @@ class Game:
             "dialogue": "",
             "dialogue_until": 0,
             "dialogue_queue": [],
+            "black_man_pending": False,
+            "black_man_appeared": False,
         }
         side = SideView(self.quest_state)
         top = TopDown(self.quest_state)
@@ -48,6 +51,7 @@ class Game:
         apply_plain_furniture(top)
         apply_interaction_hints_and_basement(side, top, self.quest_state)
         apply_inventory_and_basement_lock(side, top, self.quest_state)
+        apply_black_man(top)
         self.scenes = {"side": side, "top": top}
         self.dialogue_manager = DialogueManager(self.quest_state, self.scenes.values())
         side._draw_dialogue = lambda _screen: None
@@ -64,6 +68,10 @@ class Game:
     def change_scene(self, scene_name, scene_argument=None):
         if scene_name not in self.scenes:
             return
+        if (self.current_scene_name == "top" and scene_name == "side"
+                and getattr(self.current_scene, "room_id", None) == "living_room"
+                and self.quest_state.get("basement_unlocked", False)):
+            self.quest_state["black_man_pending"] = True
         self.current_scene_name = scene_name
         self.current_scene = self.scenes[scene_name]
         if scene_argument is not None and hasattr(self.current_scene, "enter_room"):
